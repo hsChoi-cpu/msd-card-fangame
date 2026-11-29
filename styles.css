@@ -789,3 +789,50 @@ body.battle-active .enemy-side #targetBody {
     overflow-y: auto;
   }
 }
+
+/* Only the effect copy sits on the darker inset paper. */
+.report-deck { grid-template-rows: minmax(0, 1fr); }
+.unit-report .effect-copy {
+  padding: .65em .75em;
+  border: 1px solid #c3ae8b;
+  border-radius: 4px;
+  background: #e9d9b9;
+}
+.unit-report .effect-line { min-width: 0; }
+.report-keyword-link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: .18em;
+  white-space: normal;
+  cursor: pointer;
+}
+.report-keyword-link:hover, .report-keyword-link[aria-expanded="true"] {
+  text-decoration-thickness: 2px;
+}
+.report-keyword-popover {
+  position: fixed;
+  z-index: 15;
+  width: var(--keyword-size, 240px);
+  height: var(--keyword-size, 240px);
+  aspect-ratio: 1;
+  padding: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
+  border: 1px solid #c2a478;
+  border-radius: 7px;
+  background: #1b293f;
+  color: #edf0f6;
+  box-shadow: 0 12px 35px #101522af;
+}
+.report-keyword-heading { display: flex; align-items: center; gap: 7px; color: #f3daac; line-height: 1.3; }
+.report-keyword-heading span:empty { display: none; }
+.report-keyword-heading img { display: block; width: 23px; height: 23px; object-fit: contain; }
+.report-keyword-popover p { margin: 8px 0 0; white-space: pre-wrap; }

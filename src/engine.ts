@@ -1,4 +1,5 @@
 declare const module: any;
+declare const require: (path:string)=>any;
 // Raid Card Engine V5: TypeScript source (compiled into dist/engine.js).
 // See src/types.ts for public combat model.
 /* Raid Card Prototype - standalone deterministic-ish turn battle engine.
@@ -14,74 +15,15 @@ declare const module: any;
   const eff = (trigger: EffectTrigger, keyword: KeywordId, potency?: number, count?: number, target: EffectTarget='SELF') => ({trigger,action:'APPLY_KEYWORD',keyword,potency,count,target});
   // Optional illustration path: set the returned card's image field to 'assets/cards/filename.png'.
   const card = (id,name,type,power,description='',effects=[]) => ({id,name,type,power,description,effects,image:null as string | null,manaCost: type==='ATTACK'?(power>=15?3:2):type==='EVADE'?(power>=15?3:2):type==='COUNTER'?(power>=15?3:2):type==='GUARD'?(power>=15?2:1):0});
-  const HEROES: HeroTemplate[] = [
-    {id:'knight',name:'수호기사',role:'방어 · 가로채기',symbol:'🛡️',maxHp:108,speed:[2,6],color:'#6f9ed9',deck:[
-      card('k1','수호의 일격','ATTACK',12,'합 승리 시 공격력 증가 2 · 횟수 2',[eff('ON_CLASH_WIN','ATTACK_UP',2,2)]),
-      card('k2','균열 베기','ATTACK',10,'적중 시 대상에게 취약 2 · 횟수 2',[eff('ON_HIT','VULNERABLE',2,2,'TARGET')]),
-      card('k3','철벽','GUARD',17,'사용 시 방어막 17 생성'),
-      card('k4','방패 들기','GUARD',12,'사용 시 보호 1 · 횟수 2',[eff('ON_USE','PROTECTION',1,2)]),
-      card('k5','단죄','ATTACK',16,'높은 위력의 공격'),
-      card('k6','응징의 자세','COUNTER',14,'피격 후 공격자에게 반격 · 턴당 1회'),
-      card('k7','집중 방호','GUARD',10,'사용 시 방어력 증가 3',[eff('ON_USE','DEFENSE_UP',3)]),
-      card('k8','협공 타격','ATTACK',11,'적중 시 대상에게 공격력 감소 2',[eff('ON_HIT','ATTACK_DOWN',2,undefined,'TARGET')])
-    ]},
-    {id:'rogue',name:'그림자 검객',role:'회피 · 신속',symbol:'🗡️',maxHp:76,speed:[5,9],color:'#9f8bd5',deck:[
-      card('r1','그림자 걸음','EVADE',14,'발동 시 회피 14 획득 · 실패 시 소멸'),
-      card('r2','잔영','EVADE',17,'높은 위력의 회피'),
-      card('r3','기습','ATTACK',11,'합 승리 시 자신에게 신속 2 예약',[eff('ON_CLASH_WIN','HASTE',2)]),
-      {...card('r4','급소 절단','MULTI_ATTACK',16,'3연속 공격: 타격마다 개별 피해·적중 효과'),hitCount:3},
-      card('r5','허점 찌르기','ATTACK',9,'적중 시 취약 3 및 파열 3 · 횟수 3',[eff('ON_HIT','VULNERABLE',3,undefined,'TARGET'),eff('ON_HIT','RUPTURE',3,3,'TARGET')]),
-      {...card('r6','교란 봉인','SPECIAL',0,'즉시 사용: 보스에게 다음 턴 속박 2 예약',[eff('ON_USE','BIND',2,undefined,'TARGET')]),specialTarget:'ENEMY',manaCost:1},
-      card('r7','반격 자세','COUNTER',13,'피격 시 반격'),
-      card('r8','집중 검무','ATTACK',12,'사용 시 공격력 증가 2',[eff('ON_USE','ATTACK_UP',2)])
-    ]},
-    {id:'mage',name:'비전술사',role:'약화 · 공격',symbol:'🔮',maxHp:82,speed:[3,7],color:'#e7a46e',deck:[
-      card('m1','비전 화살','ATTACK',14,'적중 시 화상 3 · 횟수 2',[eff('ON_HIT','BURN',3,2,'TARGET')]),
-      card('m2','마력 집중','ATTACK',9,'사용 시 위력 증가 3',[eff('ON_USE','POWER_UP',3)]),
-      card('m3','봉인술','ATTACK',10,'적중 시 공격력 감소 3 · 횟수 2 및 독 2 · 횟수 2',[eff('ON_HIT','ATTACK_DOWN',3,2,'TARGET'),eff('ON_HIT','POISON',2,2,'TARGET')]),
-      card('m4','마력 파장','ATTACK',13,'합 승리 시 대상에게 취약 2 · 횟수 2',[eff('ON_CLASH_WIN','VULNERABLE',2,2,'TARGET')]),
-      card('m5','비전 장벽','GUARD',13,'사용 시 자신에게 방어막 부여'),
-      {...card('m6','마력 공급','SPECIAL',0,'즉시 사용: 선택한 아군의 마력 3 회복',[{trigger:'ON_USE',action:'RESTORE_MANA',value:3,target:'TARGET'}]),specialTarget:'ALLY',manaCost:1},
-      card('m7','역류 반격','COUNTER',16,'피격 시 마법 반격'),
-      card('m8','쇠약의 파동','ATTACK',11,'적중 시 대상에게 위력 감소 2',[eff('ON_HIT','POWER_DOWN',2,undefined,'TARGET')])
-    ]}
-  ];
+  const playables=root.PlayableHeroes??require('./heroes.js');
+  const HEROES:PlayableHero[]=playables.heroes;
+  const PLAYER_KEYWORDS=playables.plants.keywords;
+  for(const [id,info] of Object.entries(PLAYER_KEYWORDS))K[id]=(info as {name:string}).name;
+  const heroRules=new Map(HEROES.map(hero=>[hero.id,hero.rules]));
+  const PASSIVES:Record<string,CardDefinition|CardDefinition[]>=Object.fromEntries(
+    HEROES.filter(hero=>hero.passives).map(hero=>[hero.id,hero.passives]));
+  const plants=playables.plants;
   const copy = <A>(x: A): A => JSON.parse(JSON.stringify(x));
-  // Every character has 10 physical cards spanning 6 fixed definitions.
-  // Four definitions occur twice, and two definitions occur once (4*2+2=10).
-  function fixedDeck(seed: CardDefinition[]): CardDefinition[] {
-    const selected=seed.slice(0,6);
-    return [...selected.slice(0,4),...selected.slice(0,4),...selected.slice(4,6)].map(c=>copy(c));
-  }
-  for(const h of HEROES) h.deck=fixedDeck(h.deck);
-  const expansion: Array<{id:string;name:string;role:string;symbol:string;maxHp:number;speed:number[];color:string;from:number}> = [
-    {id:'priest',name:'별빛 사제',role:'치유 · 수비',symbol:'✨',maxHp:88,speed:[2,6],color:'#a6cf98',from:0},
-    {id:'ranger',name:'황혼 사수',role:'집중 공격',symbol:'🏹',maxHp:80,speed:[4,8],color:'#d8b472',from:1},
-    {id:'scholar',name:'룬 연구가',role:'마력 · 지원',symbol:'📜',maxHp:84,speed:[3,7],color:'#8dc6cc',from:2}
-  ];
-  for(const h of expansion){
-    const src=HEROES[h.from];
-    HEROES.push({id:h.id,name:h.name,role:h.role,symbol:h.symbol,maxHp:h.maxHp,speed:h.speed,color:h.color,
-      deck:src.deck.map(c=>({...copy(c),id:c.id+'_'+h.id}))});
-  }
-  const MANA: Record<string,{max:number;regen:number}> = {
-    knight:{max:12,regen:3}, rogue:{max:11,regen:4}, mage:{max:14,regen:4},
-    priest:{max:13,regen:4}, ranger:{max:12,regen:3}, scholar:{max:15,regen:5}
-  };
-  const PASSIVES: Record<string,CardDefinition|CardDefinition[]> = {
-    knight: card('passive-knight','수호의 맹세','SPECIAL',0,'합 패배 시 마력 1 회복',[
-      {trigger:'ON_CLASH_LOSE',action:'RESTORE_MANA',value:1}]),
-    rogue: card('passive-rogue','민첩한 발놀림','SPECIAL',0,'회피 성공 시 다음 턴 신속 1 예약',[
-      {trigger:'ON_EVADE_SUCCESS',action:'APPLY_KEYWORD',keyword:'HASTE',potency:1}]),
-    mage: card('passive-mage','마력 순환','SPECIAL',0,'합 승리 시 마력 1 회복',[
-      {trigger:'ON_CLASH_WIN',action:'RESTORE_MANA',value:1}]),
-    priest: card('passive-priest','별의 가호','SPECIAL',0,'턴 시작 시 체력 2 회복',[
-      {trigger:'ON_TURN_START',action:'HEAL',value:2}]),
-    ranger: card('passive-ranger','집중 사격','SPECIAL',0,'합 승리 시 다음 턴 신속 1 예약',[
-      {trigger:'ON_CLASH_WIN',action:'APPLY_KEYWORD',keyword:'HASTE',potency:1}]),
-    scholar: card('passive-scholar','마력 재활용','SPECIAL',0,'턴 시작 시 추가 마력 1 회복',[
-      {trigger:'ON_TURN_START',action:'RESTORE_MANA',value:1}])
-  };
   function passiveList(definition?:CardDefinition|CardDefinition[]):CardDefinition[] {
     return Array.isArray(definition)?definition:definition?[definition]:[];
   }
@@ -133,7 +75,7 @@ declare const module: any;
       this.rng=rng;
       this.encounter=options.encounter??PRACTICE_ENCOUNTER;
       this.maxPartySize=options.maxPartySize??6;
-      this.partyIds=options.partyIds??['knight','rogue','mage'];
+      this.partyIds=options.partyIds??HEROES.slice(0,this.maxPartySize).map(hero=>hero.id);
       this.reset();
     }
     passive(owner:Combatant,trigger:EffectTrigger,target:Combatant=owner,extra:any={}) {
@@ -188,7 +130,7 @@ declare const module: any;
         const defined=PASSIVES[h.id];
         const passives=defined?Array.isArray(defined)?{passives:copy(defined)}:{passive:copy(defined)}:{};
         return {id:h.id,name:h.name,role:h.role,symbol:h.symbol,color:h.color,portrait:h.portrait,sprite:h.sprite,hp:h.maxHp,maxHp:h.maxHp,speed:[...h.speed],keywords:{},pending:[],counter:null,evadeSource:null,
-          maxMana:MANA[h.id].max,mana:MANA[h.id].max,manaRegen:MANA[h.id].regen,usedThisTurn:0,lastTurnUsed:0,...passives,
+          maxMana:h.maxMana,mana:h.maxMana,manaRegen:h.manaRegen,recoverAtEnd:h.recoverAtEnd,usedThisTurn:0,lastTurnUsed:0,...passives,
           deck:this.shuffle(h.deck.map((c,i)=>({...copy(c),uid:`${h.id}-${i}`}))),hand:[],discard:[],exhaust:[],slots:[]};
       });
       const {name,maxHp,speed,symbol,portrait,sprite,passives}=this.encounter;
@@ -233,7 +175,7 @@ declare const module: any;
         unit.pending.push({id,potency:1,count:null,sourceId:application.sourceId});
         this.note(`${unit.name}: ${application.sourceId??'알 수 없는 대상'} 도발 예약`);return;
       }
-      if(id==='HASTE'||id==='BIND'||id==='LOCKDOWN'){
+      if(!application.immediate&&(id==='HASTE'||id==='BIND'||id==='LOCKDOWN')){
         const current=unit.pending.find(p=>p.id===id);
         if(current){current.potency=boundedKeyword(current.potency+(application.potency??0));current.count=boundedKeyword((current.count??0)+(application.count??0));}
         else unit.pending.push({id,potency:boundedKeyword(application.potency??1),count:boundedKeyword(application.count??1)});
@@ -301,7 +243,10 @@ declare const module: any;
       if(unit.id==='boss')throw new Error('보스 손패에는 카드를 생성할 수 없습니다.');
       const c=this.newCard(unit,template,options);
       const place=options.destination??'HAND';
-      if(place==='DECK')unit.deck.push(c);else if(place==='DISCARD')unit.discard.push(c);else unit.hand.push(c);
+      if(place==='DECK')unit.deck.push(c);else if(place==='DISCARD')unit.discard.push(c);else{
+        unit.hand.push(c);
+        heroRules.get(unit.id)?.onDeal?.(this,unit,c);
+      }
       this.emit('CARD_CREATED',{ownerId:unit.id,cardUid:c.uid,destination:place});return c;
     }
     chooseDiscard(ownerId:string,cardUid:string):{ok:boolean;reason?:string} {
@@ -324,7 +269,9 @@ declare const module: any;
         if(!available.length)break;
         const c=selection==='CHOOSE'?available.find(x=>x.uid===candidates[i]):available[this.randint(0,available.length-1)];
         if(!c)break;
-        unit.hand.splice(unit.hand.indexOf(c),1);unit.discard.push(c);count++;
+        unit.hand.splice(unit.hand.indexOf(c),1);
+        if(c.expiresAtTurnEnd)this.moveUsedCard(unit,c);else unit.discard.push(c);
+        count++;
         this.emit('CARD_DISCARDED',{ownerId:unit.id,cardUid:c.uid});
       }
       return count;
@@ -344,7 +291,9 @@ declare const module: any;
     draw(unit,n){
       for(let i=0;i<n;i++){
         if(!unit.deck.length){if(!unit.discard.length)break;unit.deck=this.shuffle(unit.discard.splice(0));}
-        unit.hand.push(unit.deck.pop());
+        const card=unit.deck.pop();
+      unit.hand.push(card);
+      heroRules.get(unit.id)?.onDeal?.(this,unit,card);
       }
     }
     // Special cards are played directly from the owner's hand during planning.
@@ -399,7 +348,7 @@ declare const module: any;
       this.note(`──── ${this.turn}턴 시작 / 보스 ${this.phase}페이즈 ────`);
       this.emit('TURN_START',{turn:this.turn});
       for(const u of [...this.allies,this.boss])this.activatePending(u);
-      if(this.turn>1)for(const unit of this.allies)if(unit.hp>0){
+      if(this.turn>1)for(const unit of this.allies)if(unit.hp>0&&!unit.recoverAtEnd){
         const actual=this.restoreMana(unit,unit.manaRegen);
         this.note(`${unit.name}: 자연 마력 회복 +${actual} (${unit.mana}/${unit.maxMana})`);
       }
@@ -411,6 +360,7 @@ declare const module: any;
       this.phase=this.encounter.phaseFor?.(this)??1;
       this.runLifecycleEffects('ON_TURN_START');
       for(const unit of [...this.allies,this.boss])this.passive(unit,'ON_TURN_START');
+      plants.turnStart(this);
       const living=this.allies.filter(u=>u.hp>0);
       if(!living.length){this.status='LOST';return;}
       if(this.boss.hp<=0){this.status='WON';return;}
@@ -420,6 +370,7 @@ declare const module: any;
         unit.slots=Array.from({length:slotCounts[index]},(_,i)=>({id:`${unit.id}-t${this.turn}-s${i}`,ownerId:unit.id,speed:this.speedFor(unit),cardUid:null,targetIntentId:null}));
         const n=this.turn===1?unit.slots.length+2:unit.lastTurnUsed;
         this.draw(unit,n);
+        heroRules.get(unit.id)?.onTurnHand?.(this,unit);
         this.replenishHand(unit);
         this.note(`${unit.name}: ${n}장 드로우 요청 (손패 ${unit.hand.length}장)`);
       }
@@ -510,6 +461,7 @@ declare const module: any;
       });
     }
     modifyKeyword(unit: Combatant,id: KeywordId,change: KeywordApplication={}) {
+      if(plants.isFlower(id))return;
       const current=unit?.keywords[id];
       if(!current)return;
       if(this.bossResource(unit,id)){
@@ -540,7 +492,7 @@ declare const module: any;
     dealEffectDamage(source,target,amount,fx: any={}) {
       if(!target||target.hp<=0)return;
       const base=Math.max(0,Math.floor(amount));
-      const mult=fx.ignoreMitigation?1:Math.max(0,1+.1*(this.kw(target,'VULNERABLE')-this.kw(target,'PROTECTION')));
+      const mult=fx.ignoreMitigation?1:Math.max(0,1+.1*(this.kw(target,'VULNERABLE')-this.kw(target,'PROTECTION'))-plants.mitigation(target));
       const damage=Math.max(0,Math.floor(base*mult+1e-9));
       const blocked=fx.ignoreShield?0:Math.min(damage,this.kw(target,'SHIELD'));
       if(blocked){target.keywords.SHIELD.potency-=blocked;if(target.keywords.SHIELD.potency<=0)delete target.keywords.SHIELD;}
@@ -563,6 +515,7 @@ declare const module: any;
             if(resource&&owner!==dst)break;
             this.modifyKeyword(dst,fx.keyword,{potency:fx.potency,count:fx.count});break;
           case 'REMOVE_KEYWORD':
+            if(plants.isFlower(fx.keyword))break;
             if(resource){
               if(resource.min===0)this.setBossResource(fx.keyword,0);
               break;
@@ -640,7 +593,10 @@ declare const module: any;
     }
     runEffects(c,trigger,owner,target,extra: any={}) {
       if(!c?.effects)return;
-      if(owner===this.boss&&!extra.passiveOnly)this.encounter.onEffect?.(this,c,trigger,target,extra);
+      if(!extra.passiveOnly){
+        if(owner===this.boss)this.encounter.onEffect?.(this,c,trigger,target,extra);
+        else heroRules.get(owner.id)?.onEffect?.(this,owner,c,trigger,target);
+      }
       const effects=c.effects.map((fx,index)=>({fx,index}))
         .filter(({fx})=>fx.trigger===trigger && (!extra.passiveOnly || fx.scope==='OWNED') && (extra.passiveOnly || fx.scope!=='OWNED'))
         .sort((a,b)=>(b.fx.priority??0)-(a.fx.priority??0)||a.index-b.index);
@@ -670,7 +626,12 @@ declare const module: any;
       this.runEffects(c,'ON_USE',owner,target);
       this.passive(owner,'ON_USE',target);
       const power=this.finalPower(owner,c);
-      if(c.type==='GUARD')this.apply(owner,'SHIELD',{potency:power});
+      if(c.type==='GUARD'){
+        this.apply(owner,'SHIELD',{potency:power});
+        if(c.reactiveGuard){
+          (owner.guardReactions??=[]).push(c);
+        }
+      }
       if(c.type==='EVADE'){
         const prev=this.kw(owner,'EVADE');
         this.apply(owner,'EVADE',{potency:power});
@@ -748,7 +709,9 @@ declare const module: any;
     }
     reactionCards(unit) {
       const sources=[unit.evadeSource?.card,unit.counter?.card].filter(Boolean);
-      return sources.filter((card,i)=>sources.findIndex(c=>c.id===card.id)===i);
+      const guards=unit.guardReactions??[];
+      const distinct=sources.filter((card,i)=>sources.findIndex(c=>c.id===card.id)===i);
+      return [...guards,...distinct];
     }
     dealAttack(attacker,target,c,options: {isCounter?:boolean;forcedPower?:number}={}) {
       this.dealAttackSequence(attacker,target,c,options);
@@ -778,13 +741,13 @@ declare const module: any;
       // Re-evaluate after BEFORE_DAMAGE effects so they can influence power.
       const damagePower=options.hitCount===1&&!options.isCounter?this.finalPower(attacker,c):(options.hitPower??this.finalPower(attacker,c));
       const bonus=attacker===this.boss?this.encounter.cardModifiers?.(this,c):undefined;
-      const outgoing=Math.max(0,1+0.1*(this.kw(attacker,'DAMAGE_UP')-this.kw(attacker,'DAMAGE_DOWN'))+(bonus?.damage??0));
+      const outgoing=Math.max(0,1+0.1*(this.kw(attacker,'DAMAGE_UP')-this.kw(attacker,'DAMAGE_DOWN'))+(bonus?.damage??0)+plants.outgoing(attacker));
       let critical=false;
       const breath=this.kw(attacker,'BREATH');
       if(breath>0 && c.type!=='GUARD'&&c.type!=='EVADE' && this.rng()<Math.min(1,breath*0.05)){
         critical=true;this.modifyKeyword(attacker,'BREATH',{count:-1});
       }
-      const multiplier=Math.max(0,1+0.1*(this.kw(target,'VULNERABLE')-this.kw(target,'PROTECTION')));
+      const multiplier=Math.max(0,1+0.1*(this.kw(target,'VULNERABLE')-this.kw(target,'PROTECTION'))-plants.mitigation(target));
       const damage=Math.max(0,Math.floor(damagePower*outgoing*(critical?1.2:1)*multiplier+1e-9));
       const shield=this.kw(target,'SHIELD');
       const blocked=Math.min(damage,shield);
@@ -816,6 +779,7 @@ declare const module: any;
       this.runEffects(c,'AFTER_DAMAGE',attacker,target,extra);
       if(target.hp<=0)this.runEffects(c,'ON_KILL',attacker,target,extra);
       if(target.hp<=0)this.note(`✦ ${target.name} 전투 불능`);
+      plants.onHit(this,attacker,target);
       // A hit that deals 0 HP damage through a shield still triggers counter.
       if(!options.isCounter&&target.hp>0&&attacker.hp>0&&target.counter?.remaining>0){
         const counter=target.counter;
@@ -947,10 +911,16 @@ declare const module: any;
       this.emit('TURN_END',{turn:this.turn});
       this.tickEndKeywords();
       this.runLifecycleEffects('ON_TURN_END');
+      const gardener=this.getUnit('yvonne');
+      if(gardener)plants.turnEnd(this,gardener);
       for(const unit of [...this.allies,this.boss])this.passive(unit,'ON_TURN_END');
+      for(const unit of this.allies)if(unit.recoverAtEnd&&unit.hp>0){
+        const actual=this.restoreMana(unit,unit.manaRegen);
+        this.note(`${unit.name}: 자연 마력 회복 +${actual} (${unit.mana}/${unit.maxMana})`);
+      }
       for(const unit of [...this.allies,this.boss]){
         for(const [id,k] of Object.entries(unit.keywords)){
-          if(this.bossResource(unit,id)||NO_DECAY.has(id)||['CORROSION','REGEN','PARALYSIS'].includes(id))continue;
+          if(id===plants.seedId||plants.isFlower(id)||this.bossResource(unit,id)||NO_DECAY.has(id)||['CORROSION','REGEN','PARALYSIS'].includes(id))continue;
           if(id==='MANA_BACKFLOW'){
             k.potency=Math.max(0,k.potency-1);
             if(!k.potency)delete unit.keywords[id];
@@ -960,10 +930,17 @@ declare const module: any;
           k.count--;
           if(k.count<=0)delete unit.keywords[id];
         }
-        unit.counter=null;unit.evadeSource=null;
+        unit.counter=null;unit.evadeSource=null;unit.guardReactions=[];
       }
       // After all end-of-turn effects and keyword cleanup, randomly discard excess hand cards.
-      for(const unit of this.allies)this.discardHandOverflow(unit);
+      for(const unit of this.allies){
+        unit.hand=unit.hand.filter(card=>{
+          if(!card.expiresAtTurnEnd)return true;
+          this.moveUsedCard(unit,card);
+          return false;
+        });
+        this.discardHandOverflow(unit);
+      }
     }
     nextTurn(){if(this.status==='REVIEW'&&!this.pendingDiscards.length)this.startTurn();}
   }
@@ -979,7 +956,7 @@ declare const module: any;
     if(!CARD_TYPES.has(c.type))errors.push(`알 수 없는 타입: ${c.type}`);
     if(!Number.isFinite(c.power)||c.power<0)errors.push('power는 0 이상의 유한 숫자여야 합니다.');
     if(c.manaCost!==undefined && (!Number.isInteger(c.manaCost)||c.manaCost<0))errors.push('manaCost는 0 이상의 정수여야 합니다.');
-    if(c.type==='MULTI_ATTACK'&&(!Number.isInteger(c.hitCount)||c.hitCount<2||c.hitCount>20))errors.push('연속 공격은 hitCount 2~20 필요');
+    if(c.type==='MULTI_ATTACK'&&(!Number.isInteger(c.hitCount)||c.hitCount<(c.randomCast==='multi'?1:2)||c.hitCount>20))errors.push('연속 공격은 hitCount 2~20 필요');
     if(c.specialTarget!==undefined && !['SELF','ALLY','ENEMY','ANY'].includes(c.specialTarget))errors.push('specialTarget 값이 올바르지 않습니다.');
     if(!Array.isArray(c.effects))errors.push('effects는 배열이어야 합니다.');
     else c.effects.forEach((e,i)=>{
@@ -998,7 +975,7 @@ declare const module: any;
     });
     return errors;
   }
-  const api={RaidBattle,HEROES,PASSIVES,BOSS_MOVES,K,T,actionSlotCounts,passiveList,validateCard,boundedKeyword,sortSlotsBySpeed};
+  const api={RaidBattle,HEROES,PASSIVES,BOSS_MOVES,K,T,PLAYER_KEYWORDS,CAST_TRIGGERS:playables.triggers,actionSlotCounts,passiveList,validateCard,boundedKeyword,sortSlotsBySpeed};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.RaidEngine=api;
 })(typeof window!=='undefined'?window:globalThis);

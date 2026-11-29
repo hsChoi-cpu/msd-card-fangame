@@ -6,7 +6,7 @@
     {}, {}, {damage:.1}, {damage:.2,attack:1}, {damage:.3,attack:1,power:1}, {damage:.3,power:2}
   ];
   const resources: Record<string,BossResource> = {
-    [HUNGER]: {name:'채워지지 않는 허기', min:1,max:5,
+    [HUNGER]: {name:'채워지지 않는 허기', aliases:['허기'], min:1,max:5,
       tooltip:'최소 1, 최대 5. 외부 효과로 제거되지 않음. 1: 효과 없음 / 2: 피해량 증가 1 / 3: 피해량 증가 2, 공격력 증가 1 / 4: 피해량 증가 3, 공격력 증가 1, 위력 증가 1 / 5: 피해량 증가 3, 위력 증가 2. 턴 종료 시 5이면 다음 턴 포식 예약.'},
     [SATIETY]: {name:'포만감', min:0,max:10,
       tooltip:'최대 10. 턴 종료 시 연속 미획득 턴 수만큼 감소. 감소 후 수치만큼 최대 체력의 %를 회복하고 수치의 절반(버림)만큼 허기를 감소시킴.'},

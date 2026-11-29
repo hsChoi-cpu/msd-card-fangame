@@ -21,7 +21,7 @@
       <nav class="home-nav" aria-label="메인 메뉴"><button id="openCollection" type="button">마법 소녀<span>CHARACTERS</span></button><button id="openFormation" type="button">전투<span>RAID BATTLE</span></button><button id="openCodex" type="button" disabled title="추후 구현">도감 (개발 예정)<span>COMING SOON</span></button></nav>
     </main>
     <main id="collectionScreen" class="screen hidden">
-      <div class="collection-heading"><div><div class="eyebrow">CHARACTER ARCHIVE · 27</div><h2>마법 소녀</h2><p class="muted">캐릭터를 선택하면 덱, 능력치, 패시브를 볼 수 있습니다.</p></div><button id="collectionBack" class="ghost">← 메인 화면</button></div>
+      <div class="collection-heading"><div><div class="eyebrow">CHARACTER ARCHIVE</div><h2>마법 소녀</h2><p class="muted">캐릭터를 선택하면 덱, 능력치, 패시브를 볼 수 있습니다.</p></div><button id="collectionBack" class="ghost">← 메인 화면</button></div>
       <div class="collection-layout"><section class="collection-grid-shell" aria-label="캐릭터 목록"><div id="collectionCount" class="collection-count"></div><div id="collectionGrid" class="collection-grid"></div></section><aside class="panel collection-filters"><h3>캐릭터 검색</h3><label for="characterSearch">이름 검색</label><input type="search" id="characterSearch" placeholder="이름을 입력하세요" autocomplete="off"/><label for="ownershipFilter">보유 상태</label><select id="ownershipFilter"><option value="all">전체 보기</option><option value="owned">보유 캐릭터</option><option value="locked">미보유 캐릭터</option></select><label for="keywordFilter">사용 키워드</label><select id="keywordFilter"><option value="all">모든 키워드</option></select><button id="clearFilters" class="ghost">필터 초기화</button><div class="filter-help">해금된 캐릭터의 실제 카드 데이터로 키워드를 분류합니다. 상세 데이터가 없는 캐릭터는 <b>준비 중</b>으로 표시됩니다.</div><div id="unlockProgress" class="unlock-progress"></div></aside></div>
     </main>
 
@@ -52,7 +52,7 @@
       <section class="panel formation-header">
         <div class="eyebrow">01 / RAID PREPARATION</div>
         <h2>출전 캐릭터 편성</h2>
-        <p class="muted">보유 캐릭터 중 최대 6명을 편성합니다. 선택 순서에 따라 행동 슬롯이 배분됩니다.</p>
+        <p class="muted">등록된 캐릭터 중 출전할 인원을 선택합니다. 선택 순서에 따라 행동 슬롯이 배분됩니다.</p>
         <p id="formationRaid" class="formation-raid"></p>
         <div class="formation-toolbar"><button id="formationToRaid" class="ghost" type="button">← 보스 선택</button><span id="partyCount" class="pill">0 / 6명</span><button id="applyParty" class="primary">레이드 시작 →</button></div>
       </section>
@@ -102,6 +102,10 @@
         </div>
       </section>
     </div>
+    <aside id="reportKeywordPopover" class="report-keyword-popover hidden" role="region" aria-labelledby="reportKeywordName" tabindex="0">
+      <div class="report-keyword-heading"><span id="reportKeywordIcon" aria-hidden="true"></span><strong id="reportKeywordName"></strong></div>
+      <p id="reportKeywordDefinition"></p>
+    </aside>
   </dialog>
   <div id="settingsPanel" class="special-target-overlay hidden" role="dialog" aria-modal="true" aria-label="설정"><div class="panel settings-dialog"><div class="modal-top"><h2>설정</h2><button id="closeSettings" class="ghost">✕</button></div><p class="muted">시스템 설정은 추후 확장 예정입니다.</p><label class="toggle-label"><input id="animationsToggle" type="checkbox" checked/> 화면 애니메이션 사용</label><p class="small muted">진행 데이터는 이 브라우저에 저장됩니다.</p></div></div>
   <div id="discardChoicePanel" class="special-target-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="discardChoiceTitle">

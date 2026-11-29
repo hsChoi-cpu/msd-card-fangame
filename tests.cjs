@@ -1,6 +1,7 @@
 const assert=require('node:assert/strict');
 const {RaidBattle}=require('./.test-dist/engine.js');
-const make=()=>new RaidBattle(()=>.4);
+const fixtureIds=require('./scripts/test-fixtures.cjs');
+const make=()=>new RaidBattle(()=>.4,{partyIds:fixtureIds.slice(0,3)});
 const c=(name,type,power,effects=[])=>({id:name,name,type,power,effects});
 const tests=[];
 function test(name,fn){fn();tests.push(name);}
@@ -221,17 +222,18 @@ test('과도한 속박에도 속도 최솟값은 1',()=>{const g=make(),u=g.alli
 test('과도한 위력 감소에도 카드 최종 위력 0',()=>{const g=make(),u=g.allies[0];g.apply(u,'ATTACK_DOWN',{potency:99});assert.equal(g.finalPower(u,c('weak','ATTACK',5)),0);});
 // V5 roster, deck, mana, hand retention and passive regression tests.
 const {HEROES}=require('./.test-dist/engine.js');
-test('V5 모든 캐릭터 덱은 10장, 6종 카드',()=>{
-  assert.equal(HEROES.length,6);
-  for(const hero of HEROES){
+test('V6.7 플레이어블 덱은 10장, 제타 8종 이본느 6종',()=>{
+  const roster=HEROES.filter(hero=>!fixtureIds.includes(hero.id));
+  assert.deepEqual(roster.map(hero=>hero.id),['zeta','yvonne']);
+  for(const hero of roster){
     assert.equal(hero.deck.length,10,hero.id);
-    assert.equal(new Set(hero.deck.map(c=>c.id)).size,6,hero.id);
+    assert.equal(new Set(hero.deck.map(c=>c.id)).size,hero.id==='zeta'?8:6,hero.id);
     assert.ok(hero.deck.every(c=>Number.isInteger(c.manaCost)&&c.manaCost>=0));
   }
 });
 test('V6.5 출전 1~6명 양측 슬롯 증가, 편성 순환 및 첫 턴 드로우',()=>{
   for(let n=1;n<=6;n++){
-    const g=new RaidBattle(()=>.4,{partyIds:HEROES.slice(0,n).map(h=>h.id)});
+    const g=new RaidBattle(()=>.4,{partyIds:fixtureIds.slice(0,n)});
     assert.deepEqual(g.allies.map(h=>h.hand.length),Array(n).fill(3));
     for(let turn=1;turn<=6;turn++){
       const total=Math.min(6,n+turn-1);
@@ -250,10 +252,10 @@ test('V6.5 전투 불능 슬롯 제외 및 다음 턴 생존자 순환 배분',(
   assert.equal(g.boss.intents.length,4);
 });
 test('V5 잘못된 편성(중복, 초과, 미등록)을 거부',()=>{
-  assert.throws(()=>new RaidBattle(()=>.4,{partyIds:['knight','knight']}));
+  assert.throws(()=>new RaidBattle(()=>.4,{partyIds:[fixtureIds[0],fixtureIds[0]]}));
   assert.throws(()=>new RaidBattle(()=>.4,{partyIds:['unknown']}));
   assert.throws(()=>new RaidBattle(()=>.4,{partyIds:[]}));
-  assert.throws(()=>new RaidBattle(()=>.4,{maxPartySize:2,partyIds:['knight','rogue','mage']}));
+  assert.throws(()=>new RaidBattle(()=>.4,{maxPartySize:2,partyIds:fixtureIds.slice(0,3)}));
 });
 test('V5 첫 턴 미사용 손패는 다음 턴 이월, 사용 0이면 추가 드로우 0',()=>{
   const g=make(),before=g.allies[0].hand.map(c=>c.uid);
@@ -311,7 +313,7 @@ test('V5 마력 회복 카드 효과는 최대 마력을 초과하지 않음',()
   assert.ok(g.events.some(e=>e.type==='MANA_RESTORED'));
 });
 test('V5 패시브는 캐릭터 별도 보유 및 이벤트로 발동',()=>{
-  const g=make(),mage=g.allies.find(u=>u.id==='mage');
+  const g=make(),mage=g.allies.find(u=>u.id===fixtureIds[2]);
   assert.ok(mage.passive?.name);
   mage.mana=3;
   g.passive(mage,'ON_CLASH_WIN',g.boss);
@@ -328,21 +330,21 @@ test('V5 패시브와 카드 데이터 모두 선언적으로 유효',()=>{
 });
 test('V6.3 패시브 배열의 효과가 전투에서 등록 순서대로 각각 한 번씩 발동',()=>{
   const {PASSIVES}=require('./.test-dist/engine.js');
-  const original=PASSIVES.mage;
+  const original=PASSIVES[fixtureIds[2]];
   try {
-    PASSIVES.mage=[original,c('second-passive','SPECIAL',0,[fx('ON_CLASH_WIN','RESTORE_MANA',{value:2})])];
-    const g=make(),mage=g.allies.find(unit=>unit.id==='mage');
+    PASSIVES[fixtureIds[2]]=[original,c('second-passive','SPECIAL',0,[fx('ON_CLASH_WIN','RESTORE_MANA',{value:2})])];
+    const g=make(),mage=g.allies.find(unit=>unit.id===fixtureIds[2]);
     assert.notEqual(mage.passives[0],original);
     mage.mana=1;
     g.passive(mage,'ON_CLASH_WIN',g.boss);
     assert.equal(mage.mana,4);
     assert.deepEqual(g.events.filter(event=>event.type==='MANA_RESTORED').map(event=>event.amount),[1,2]);
   } finally {
-    PASSIVES.mage=original;
+    PASSIVES[fixtureIds[2]]=original;
   }
 });
 test('V5 캐릭터별 자연 회복 + 고유 패시브 회복',()=>{
-  const g=new RaidBattle(()=>.4,{partyIds:['scholar']});
+  const g=new RaidBattle(()=>.4,{partyIds:[fixtureIds[5]]});
   const a=g.allies[0];a.mana=1;
   g.resolveTurn();g.nextTurn();
   assert.equal(a.mana,1+a.manaRegen+1);
@@ -441,11 +443,11 @@ test('V6 rupture triggers on shielded hits, but not on evaded ones',()=>{const g
 test('V6 rupture does not decay at end of turn',()=>{const g=make(),b=g.boss;g.apply(b,'RUPTURE',{potency:3,count:2});g.apply(b,'BLEED',{potency:3,count:2});g.endTurn();assert.equal(b.keywords.RUPTURE.count,2);assert.equal(b.keywords.BLEED.count,2);});
 test('V6 bleed hits before each multi hit and cancels later hits after death',()=>{const g=make(),a=g.allies[0],b=g.boss;a.hp=6;g.apply(a,'BLEED',{potency:3,count:3});g.dealAttack(a,b,{...c('m','MULTI_ATTACK',30),hitCount:3});assert.equal(a.hp,0);assert.equal(b.hp,b.maxHp-20);assert.equal(g.events.filter(e=>e.type==='HIT'&&e.cardId==='m').length,2);assert.equal(a.keywords.BLEED.count,1);});
 test('V6 guard activates and then takes bleeding',()=>{const g=make(),a=g.allies[0];g.apply(a,'BLEED',{potency:4,count:1});g.activate(c('guard','GUARD',10),a,a);assert.equal(a.hp,a.maxHp);assert.equal(g.kw(a,'SHIELD'),6);});
-test('V6 poison grows per hit before multi attacks',()=>{const g=new RaidBattle(()=>0),a=g.allies[0],b=g.boss;g.apply(a,'POISON',{potency:5,count:5});g.dealAttack(a,b,{...c('multi','MULTI_ATTACK',12),hitCount:3});assert.equal(g.events.filter(e=>e.type==='POISON_GREW').length,3);assert.equal(g.kw(a,'POISON'),11);assert.equal(a.keywords.POISON.count,11);});
+test('V6 poison grows per hit before multi attacks',()=>{const g=new RaidBattle(()=>0,{partyIds:fixtureIds.slice(0,3)}),a=g.allies[0],b=g.boss;g.apply(a,'POISON',{potency:5,count:5});g.dealAttack(a,b,{...c('multi','MULTI_ATTACK',12),hitCount:3});assert.equal(g.events.filter(e=>e.type==='POISON_GREW').length,3);assert.equal(g.kw(a,'POISON'),11);assert.equal(a.keywords.POISON.count,11);});
 test('V6 poison bypasses shield at end of turn while burn does not',()=>{const g=make(),a=g.allies[0];g.apply(a,'SHIELD',{potency:10});g.apply(a,'BURN',{potency:4,count:2});g.apply(a,'POISON',{potency:3,count:2});g.endTurn();assert.equal(a.hp,a.maxHp-3);assert.equal(g.kw(a,'SHIELD'),0);assert.equal(a.keywords.BURN.count,1);assert.equal(a.keywords.POISON.count,1);});
 test('V6 blessing nullifies hit and on-hit effects but preserves on-attack effect',()=>{const g=make(),a=g.allies[0],b=g.boss;g.apply(b,'BLESSING',{potency:1});const attack=c('special','ATTACK',10,[{trigger:'ON_ATTACK',action:'APPLY_KEYWORD',keyword:'ATTACK_UP',potency:2},{trigger:'ON_HIT',action:'APPLY_KEYWORD',target:'TARGET',keyword:'BURN',potency:3,count:2}]);g.dealAttack(a,b,attack);assert.equal(b.hp,b.maxHp);assert.equal(g.kw(b,'BURN'),0);assert.equal(g.kw(a,'ATTACK_UP'),2);assert.equal(g.kw(b,'BLESSING'),0);});
 test('V6 blessing absorbs first two of triple hits',()=>{const g=make(),a=g.allies[0],b=g.boss;g.apply(b,'BLESSING',{potency:2});g.dealAttack(a,b,{...c('multi','MULTI_ATTACK',30),hitCount:3});assert.equal(b.hp,b.maxHp-10);assert.equal(g.events.filter(e=>e.type==='HIT_NEGATED').length,2);});
-test('V6 outgoing/critical/protection apply in configured order',()=>{const g=new RaidBattle(()=>0),a=g.allies[0],b=g.boss;g.apply(a,'DAMAGE_UP',{potency:2,count:2});g.apply(a,'BREATH',{potency:20,count:2});g.apply(b,'PROTECTION',{potency:1,count:2});g.dealAttack(a,b,c('atk','ATTACK',20));assert.equal(b.hp,b.maxHp-25);assert.equal(a.keywords.BREATH.count,1);});
+test('V6 outgoing/critical/protection apply in configured order',()=>{const g=new RaidBattle(()=>0,{partyIds:fixtureIds.slice(0,3)}),a=g.allies[0],b=g.boss;g.apply(a,'DAMAGE_UP',{potency:2,count:2});g.apply(a,'BREATH',{potency:20,count:2});g.apply(b,'PROTECTION',{potency:1,count:2});g.dealAttack(a,b,c('atk','ATTACK',20));assert.equal(b.hp,b.maxHp-25);assert.equal(a.keywords.BREATH.count,1);});
 test('V6 lifesteal counts only HP damage and never shields',()=>{const g=make(),a=g.allies[0],b=g.boss;a.hp=50;g.apply(a,'LIFESTEAL',{potency:3});g.apply(b,'SHIELD',{potency:5});g.dealAttack(a,b,c('a','ATTACK',15));assert.equal(a.hp,53);});
 test('V6 corrosion ignores shields, regeneration uses max HP',()=>{const g=make(),a=g.allies[0];a.hp=50;g.apply(a,'SHIELD',{potency:10});g.apply(a,'CORROSION',{potency:10});g.apply(a,'REGEN',{potency:2});g.tickStartKeywords();assert.equal(a.hp,42);assert.equal(g.kw(a,'SHIELD'),10);assert.equal(g.kw(a,'CORROSION'),9);assert.equal(g.kw(a,'REGEN'),1);});
 test('V6 taunt latest overwrites, invalid dead source never falls back',()=>{const g=make(),a=g.allies[0],b=g.allies[1];g.apply(g.boss,'TAUNT',{sourceId:a.id});g.apply(g.boss,'TAUNT',{sourceId:b.id});b.hp=0;g.activatePending(g.boss);assert.equal(g.kw(g.boss,'TAUNT'),0);});

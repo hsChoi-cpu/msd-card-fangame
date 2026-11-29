@@ -1,7 +1,9 @@
+import { keywordCatalog, keywordMatches } from './keywords';
+
 (() => {
   'use strict';
-  const { RaidBattle, HEROES, PASSIVES, K, T, actionSlotCounts, passiveList, sortSlotsBySpeed } = (window as any).RaidEngine;
-  let partyIds: string[] = ['knight', 'rogue', 'mage'];
+  const { RaidBattle, HEROES, PASSIVES, K, T, PLAYER_KEYWORDS, CAST_TRIGGERS, actionSlotCounts, passiveList, sortSlotsBySpeed } = (window as any).RaidEngine;
+  let partyIds: string[] = (HEROES as PlayableHero[]).map(hero=>hero.id);
   let game: any = null;
   let selectedSlotId: string | null = null;
   type Screen = 'home'|'collection'|'raid'|'formation'|'battle';
@@ -21,15 +23,9 @@
   let revealTimer:ReturnType<typeof setTimeout>|undefined;
   let audioContext:AudioContext|undefined;
   let raidAnnouncement='';
-  const TOTAL_ROSTER=27;
-  const PROGRESS_KEY='magical-girls-city:unlocked:v1';
-  const originalHeroes=HEROES as any[];
-  const collectionRoster=Array.from({length:TOTAL_ROSTER},(_,i)=>originalHeroes[i] || {id:`future-${i+1}`,name:`미공개 캐릭터 ${String(i+1).padStart(2,'0')}`,symbol:'?',role:'상세 정보 준비 중',unreleased:true});
-  function loadUnlocks():string[]{try{const saved=JSON.parse(localStorage.getItem(PROGRESS_KEY)||'null');if(Array.isArray(saved))return saved.filter((id:string)=>originalHeroes.some((h:any)=>h.id===id));}catch{}return originalHeroes.slice(0,3).map((h:any)=>h.id);}
-  let unlockedIds=loadUnlocks();
-  const isOwned=(id:string)=>unlockedIds.includes(id);
-  function saveUnlocks(){try{localStorage.setItem(PROGRESS_KEY,JSON.stringify(unlockedIds));}catch{}}
-  function unlockAfterWin(){const next=originalHeroes.find((h:any)=>!isOwned(h.id));if(!next)return;unlockedIds.push(next.id);saveUnlocks();toast(`승리 보상: ${next.name} 해금!`);}
+  const originalHeroes=HEROES as PlayableHero[];
+  const collectionRoster=originalHeroes;
+  const isOwned=(id:string)=>originalHeroes.some(hero=>hero.id===id);
   let toastTimeout: ReturnType<typeof setTimeout> | undefined;
   let dragSlotId: string | null = null;
   let pendingSpecial: {ownerId:string;cardUid:string} | null = null;
@@ -42,9 +38,9 @@
   function selectedHero():any{const s=selectedSlot();return s?game.getUnit(s.ownerId):game.allies.find((u:any)=>u.hp>0)||game.allies[0];}
   function statuses(u:Combatant, includePending=true):string {
     const items=Object.entries(u.keywords).map(([id,v])=>{
-      const resource=game.bossResource(u,id);
+      const resource=PLAYER_KEYWORDS[id]??game.bossResource(u,id);
       const label=id.startsWith('MARK:')?'표식-'+(game.getUnit(v.sourceId)?.name||v.sourceId||'알 수 없음'):(resource?.name??K[id]??id);
-      return `<span class="keyword" title="${esc(resource?.tooltip??'키워드 위력과 횟수')}">${esc(label)} ${v.potency}${v.count===null?'':` · ${v.count}회`}</span>`;
+      return `<span class="keyword" title="${esc(resource?.tooltip??'키워드 위력과 횟수')}">${esc(label)} ${id==='YVONNE_SEED'?`${v.potency}/5`:PLAYER_KEYWORDS[id]?'':v.potency}${v.count===null?'':` · ${v.count}회`}</span>`;
     });
     if(includePending)for(const p of u.pending)items.push(`<span class="keyword pending">${esc(K[p.id]||p.id)} ${p.potency} 예약${p.id==='TAUNT'?' · '+esc(game.getUnit(p.sourceId)?.name||'부여자 없음'):''}</span>`);
     if(u.counter?.remaining>0)items.push('<span class="keyword">반격 대기</span>');
@@ -62,15 +58,16 @@
     </div>`;
   }
 
-  function effectDescription(description?:string, fallback='추가 효과 없음'):string {
+  function effectDescription(description?:string, fallback='추가 효과 없음', linkKeywords=false):string {
+    const render=linkKeywords?linkReportKeywords:esc;
     const lines=(description?.trim()||fallback)
       .split(/\r?\n|[ \t]+(?=\[[^\]\n]+\])/)
       .map(line=>line.trim()).filter(Boolean);
     return `<div class="effect-copy">${lines.map(line=>{
       const trigger=line.match(/^(\[[^\]]+\])\s*(.+)$/);
       return trigger
-        ?`<p class="effect-line"><strong class="effect-trigger">${esc(trigger[1])}</strong> ${esc(trigger[2])}</p>`
-        :`<p class="effect-line">${esc(line)}</p>`;
+        ?`<p class="effect-line"><strong class="effect-trigger">${render(trigger[1])}</strong> ${render(trigger[2])}</p>`
+        :`<p class="effect-line">${render(line)}</p>`;
     }).join('')}</div>`;
   }
 
@@ -112,7 +109,7 @@
       const type=`${esc(T[card.type]||card.type)}${card.type==='MULTI_ATTACK'?` · ${Number(card.hitCount)||1}타`:''}`;
       const link=slot?.targetIntentId?' · 합 연결됨':'';
       const targetName=intent&&['ATTACK','MULTI_ATTACK'].includes(card.type)?game.getUnit(intent.targetId)?.name:null;
-      panel.innerHTML=`<div class="skill-info-label">${allyId?'아군 카드':'보스 카드'} · ${esc(owner.name)}${link}</div><strong>${card.enhanced?'강화 ':''}${esc(card.name)}</strong><div class="skill-info-stats"><span>${type}</span><span>위력 ${value}</span><span>속도 ${speed}</span>${cost}</div>${effectDescription(card.description)}${targetName?`<div class="skill-info-target">공격 대상: ${esc(targetName)}</div>`:''}`;
+      panel.innerHTML=`<div class="skill-info-label">${allyId?'아군 카드':'보스 카드'} · ${esc(owner.name)}${link}</div><strong>${card.enhanced?'강화 ':''}${esc(card.name)}</strong><div class="skill-info-stats"><span>${type}</span><span>위력 ${value}</span><span>속도 ${speed}</span>${cost}</div>${effectDescription(liveCardDescription(card))}${targetName?`<div class="skill-info-target">공격 대상: ${esc(targetName)}</div>`:''}`;
     }
     panel.classList.add('visible');panel.setAttribute('aria-hidden','false');
   }
@@ -157,7 +154,7 @@
 
   const abilityKeywords=(hero:any):string[]=> {
     if(!hero?.deck)return [];
-    const keys=new Set<string>();
+    const keys=new Set<string>(hero.keywords??[]);
     for(const card of [...hero.deck,...passiveList(PASSIVES[hero.id])]){
       for(const effect of card.effects||[]){
         if(effect.keyword)keys.add(effect.keyword);
@@ -177,10 +174,10 @@
       ? `<img class="unit-sprite-image" src="${esc(path)}" alt="" draggable="false"/>`
       : `<span class="hero-body-symbol" aria-hidden="true">${esc(unit.symbol||'◈')}</span><strong>${esc(unit.name)}</strong>`;
   }
-  function passiveDescriptions(definition?:CardDefinition|CardDefinition[]):string {
+  function passiveDescriptions(definition?:CardDefinition|CardDefinition[], linkKeywords=false):string {
     const cards:CardDefinition[]=passiveList(definition);
     return cards.length
-      ? cards.map(card=>`<div class="passive-entry"><strong>${esc(card.name)}</strong>${effectDescription(card.description,'효과 설명 없음')}</div>`).join('')
+      ? cards.map(card=>`<div class="passive-entry"><strong>${esc(card.name)}</strong>${effectDescription(card.description,'효과 설명 없음',linkKeywords)}</div>`).join('')
       : '<p>등록된 패시브가 없습니다.</p>';
   }
   // Optional roster portrait: the actual artwork is supplied later.
@@ -196,36 +193,128 @@
   let inspectedUnit:Combatant|null=null;
   let inspectionOrigin:HTMLButtonElement|null=null;
 
+  const keywordPopover=$('reportKeywordPopover');
+  const raidKeywordGroups=[PLAYER_KEYWORDS,...raidBosses.flatMap(entry=>entry
+    ?Object.values(entry.encounters).map(encounter=>encounter.resources??{})
+    :[])];
+  let reportKeywords=keywordCatalog(K,raidKeywordGroups);
+  let matchReportKeywords=keywordMatches(reportKeywords);
+  let keywordAnchor:HTMLButtonElement|null=null;
+  let reportDeck:readonly CardDefinition[]=[];
+
+  function keywordColor(color?:string):string {
+    return color&&globalThis.CSS?.supports('color',color)?color:'';
+  }
+  function linkReportKeywords(text:string):string {
+    let offset=0;
+    let html='';
+    for(const match of matchReportKeywords(text)){
+      html+=esc(text.slice(offset,match.index));
+      const color=keywordColor(reportKeywords.get(match.id)?.color);
+      html+=`<button type="button" class="report-keyword-link" data-report-keyword="${esc(match.id)}" aria-controls="reportKeywordPopover" aria-expanded="false"${color?` style="color:${esc(color)}"`:''}>${esc(match.label)}</button>`;
+      offset=match.index+match.label.length;
+    }
+    return html+esc(text.slice(offset));
+  }
+  function closeKeywordPopover(restoreFocus=false):void {
+    const anchor=keywordAnchor;
+    if(!anchor)return;
+    keywordAnchor=null;
+    anchor.setAttribute('aria-expanded','false');
+    anchor.removeAttribute('aria-describedby');
+    keywordPopover.classList.add('hidden');
+    if(restoreFocus)anchor.focus();
+  }
+  function positionKeywordPopover():void {
+    if(!keywordAnchor)return;
+    const bounds=keywordAnchor.getBoundingClientRect();
+    const viewport=window.visualViewport;
+    const left=viewport?.offsetLeft??0, top=viewport?.offsetTop??0;
+    const width=viewport?.width??document.documentElement.clientWidth;
+    const height=viewport?.height??document.documentElement.clientHeight;
+    const gap=8;
+    const size=Math.max(0,Math.min(240,width-gap*2,height-gap*2));
+    const x=Math.max(left+gap,Math.min(bounds.left,left+width-size-gap));
+    const below=bounds.bottom+gap;
+    const y=Math.max(top+gap,Math.min(below+size<=top+height-gap?below:bounds.top-size-gap,top+height-size-gap));
+    keywordPopover.style.setProperty('--keyword-size',`${size}px`);
+    keywordPopover.style.left=`${x}px`;
+    keywordPopover.style.top=`${y}px`;
+  }
+  function showKeywordPopover(anchor:HTMLButtonElement):void {
+    const info=reportKeywords.get(anchor.dataset.reportKeyword??'');
+    if(!info)return;
+    if(keywordAnchor===anchor){closeKeywordPopover();return;}
+    closeKeywordPopover();
+    keywordAnchor=anchor;
+    anchor.setAttribute('aria-expanded','true');
+    anchor.setAttribute('aria-describedby','reportKeywordDefinition');
+    $('reportKeywordName').textContent=info.name;
+    $('reportKeywordName').style.color=keywordColor(info.color);
+    $('reportKeywordDefinition').textContent=info.tooltip;
+    const icon=$('reportKeywordIcon');
+    icon.replaceChildren();
+    const iconPath=unitImage(info.icon);
+    if(iconPath){
+      const image=document.createElement('img');
+      image.src=iconPath;
+      image.alt='';
+      icon.append(image);
+    }else if(info.icon)icon.textContent=info.icon;
+    keywordPopover.scrollTop=0;
+    positionKeywordPopover();
+    keywordPopover.classList.remove('hidden');
+  }
+
   function inspectionCards(unit:Combatant):CardDefinition[] {
     return unit.id==='boss' ? game.encounter.moves : [...(unit.deck??[]), ...(unit.hand??[]), ...(unit.discard??[])];
+  }
+  function liveCardDescription(card:CardDefinition):string {
+    const cast=card.cast;
+    if(!cast)return card.description||'추가 효과 없음';
+    const rolled=`추첨 위력 ${card.power} · 추첨 마력 ${card.manaCost}`;
+    if(card.randomCast==='multi')return `${rolled} · ${card.hitCount}타
+[적중 시] 타격마다 20% 확률로 키워드를 새로 추첨해 부여.`;
+    const count=cast.count===undefined?'':` · 횟수 ${cast.count}`;
+    return `${rolled}
+[${CAST_TRIGGERS[cast.trigger]}] ${cast.target==='SELF'?'자신':'적'}에게 ${K[cast.keyword]} ${cast.potency}${count} 부여.`;
+  }
+  function baseCardStats(card:CardDefinition,boss=false):string {
+    switch(card.randomCast){
+      case 'attack':return '공격 · 위력 0~20 · 마력 1~20';
+      case 'multi':return '연속 공격 1~10타 · 총 위력 1~30 · 마력 1~25';
+      case 'defense':return '방어 / 회피 / 반격 · 위력 0~30 · 마력 0~15';
+      default:return `${cardTypeLabel(card)} · 위력 ${card.power}${boss?'':` · 마력 ${card.manaCost??0}`}`;
+    }
   }
   function cardTypeLabel(card:CardDefinition):string {
     return `${esc(T[card.type]||card.type)}${card.type==='MULTI_ATTACK'?` · ${card.hitCount}타`:''}`;
   }
   function showReportCard(button:HTMLButtonElement):void {
     if(!inspectedUnit)return;
-    const card=inspectionCards(inspectedUnit)[Number(button.dataset.reportCard)];
+    const card=reportDeck[Number(button.dataset.reportCard)];
     const detail=$('unitReportCardEffect');
     if(!card||!detail)return;
     const active=reportBody.querySelector('[aria-pressed="true"]');
     if(active===button)return;
+    closeKeywordPopover();
     active?.setAttribute('aria-pressed','false');
     button.setAttribute('aria-pressed','true');
-    const cost=inspectedUnit.id==='boss'?'':` · 마력 ${game.manaCost(inspectedUnit,card)}`;
-    detail.innerHTML=`<h3>${esc(card.name)}</h3><small>${cardTypeLabel(card)} · 위력 ${game.finalPower(inspectedUnit,card)}${cost}</small>${effectDescription(card.description)}`;
+    detail.innerHTML=`<h3>${esc(card.name)}</h3><small>${baseCardStats(card,inspectedUnit.id==='boss')}</small>${effectDescription(card.description,undefined,true)}`;
   }
   function renderUnitReportTab(tab:string):void {
     if(!inspectedUnit)return;
+    closeKeywordPopover();
     unitDialog.querySelectorAll<HTMLButtonElement>('[data-report-tab]').forEach(button=>{
       button.setAttribute('aria-pressed',String(button.dataset.reportTab===tab));
     });
     reportBody.scrollTop=0;
     if(tab==='passives'){
-      reportBody.innerHTML=`<div class="report-passives">${passiveDescriptions(inspectedUnit.passives??inspectedUnit.passive)}</div>`;
+      reportBody.innerHTML=`<div class="report-passives">${passiveDescriptions(inspectedUnit.passives??inspectedUnit.passive,true)}</div>`;
       return;
     }
-    const cards=inspectionCards(inspectedUnit);
     const boss=inspectedUnit.id==='boss';
+    const cards=tab==='deck'?reportDeck:inspectionCards(inspectedUnit);
     if(!cards.length){
       reportBody.innerHTML='<p>보유한 카드가 없습니다.</p>';
       return;
@@ -234,7 +323,7 @@
       reportBody.innerHTML=`<div class="report-deck">
         <div class="report-deck-list" aria-label="${boss?'보스 기술':'보유 카드'}">${cards.map((card,index)=>`
           <button type="button" class="report-deck-card" data-report-card="${index}" aria-pressed="false">
-            <span class="report-card-art">${cardIllustration(card)}</span><span><strong>${esc(card.name)}</strong><small>${cardTypeLabel(card)}</small></span>
+            <span class="report-card-art">${cardIllustration(card)}</span><span><strong>${esc(card.name)}</strong><small>${card.randomCast?baseCardStats(card,boss).split(' · ')[0]:cardTypeLabel(card)}</small></span>
           </button>`).join('')}</div>
         <div id="unitReportCardEffect" class="report-card-effect" aria-live="polite"></div>
       </div>`;
@@ -256,6 +345,9 @@
     if(unitDialog.open)return;
     const from=origin.getBoundingClientRect();
     inspectedUnit=unit;
+    reportDeck=unit.id==='boss' ? game.encounter.moves : originalHeroes.find(hero=>hero.id===unit.id)?.deck??[];
+    reportKeywords=keywordCatalog(K,[...raidKeywordGroups,game.encounter.resources??{}]);
+    matchReportKeywords=keywordMatches(reportKeywords);
     inspectionOrigin=origin;
     unitDialog.classList.toggle('enemy-inspection',unit.id==='boss');
     $('unitFocusSprite').innerHTML=spriteMarkup(unit);
@@ -272,7 +364,7 @@
     $('unitReportVitals').innerHTML=`<div class="report-resource report-hp"><span>체력</span><b>${unit.hp} / ${unit.maxHp}</b><meter min="0" max="${unit.maxHp}" value="${unit.hp}" aria-label="체력"></meter></div>
       <div class="report-resource"><span>속도 범위</span><b>${unit.speed.join('~')}</b></div>
       ${mana}
-      <div class="report-regen" title="다음 턴 시작에 적용되는 자연 회복량"><span>턴 종료 후 자연 마력 회복</span><b>${unit.manaRegen===undefined?'—':`+${unit.manaRegen}`}</b></div>
+      <div class="report-regen" title="턴 종료 시 적용되는 자연 회복량"><span>턴 종료 후 자연 마력 회복</span><b>${unit.manaRegen===undefined?'—':`+${unit.manaRegen}`}</b></div>
       ${condition}`;
     renderUnitReportTab('summary');
     hideSlotInfo('ally');
@@ -291,6 +383,13 @@
   }
   unitDialog.addEventListener('click',ev=>{
     const target=ev.target as HTMLElement;
+    const keyword=target.closest<HTMLButtonElement>('[data-report-keyword]');
+    if(keyword){showKeywordPopover(keyword);return;}
+    if(keywordPopover.contains(target))return;
+    if(keywordAnchor){
+      closeKeywordPopover();
+      if(!target.closest('.unit-clipboard'))return;
+    }
     if(!target.closest('.unit-clipboard')||target.closest('#closeUnitDetail')){
       unitDialog.close();
       return;
@@ -300,8 +399,28 @@
     const card=target.closest<HTMLButtonElement>('[data-report-card]');
     if(card)showReportCard(card);
   });
+  unitDialog.addEventListener('keydown',ev=>{
+    if(ev.key==='Escape'&&keywordAnchor){
+      ev.preventDefault();
+      closeKeywordPopover(true);
+    }
+  });
+  unitDialog.addEventListener('cancel',ev=>{
+    if(keywordAnchor){
+      ev.preventDefault();
+      closeKeywordPopover(true);
+    }
+  });
+  unitDialog.addEventListener('scroll',ev=>{
+    if(ev.target!==keywordPopover)positionKeywordPopover();
+  },true);
+  window.addEventListener('resize',positionKeywordPopover);
+  window.visualViewport?.addEventListener('resize',positionKeywordPopover);
+  window.visualViewport?.addEventListener('scroll',positionKeywordPopover);
   unitDialog.addEventListener('close',()=>{
+    closeKeywordPopover();
     inspectedUnit=null;
+    reportDeck=[];
     inspectionOrigin?.focus();
     inspectionOrigin=null;
   });
@@ -320,8 +439,8 @@
       (owned==='all'||(owned==='owned'?isOwned(h.id):!isOwned(h.id))) &&
       (key==='all'||abilityKeywords(h).includes(key))
     );
-    $('collectionCount').textContent=`검색 결과 ${visible.length}명 / 전체 27명`;
-    $('unlockProgress').textContent=`보유 캐릭터 ${unlockedIds.length} / 27명 · 현재 구현 ${originalHeroes.length}명`;
+    $('collectionCount').textContent=`검색 결과 ${visible.length}명 / 전체 ${originalHeroes.length}명`;
+    $('unlockProgress').textContent=`보유 캐릭터 ${originalHeroes.length} / ${originalHeroes.length}명`;
     $('collectionGrid').innerHTML=visible.map((h:any)=>`<button type="button" class="collection-tile ${isOwned(h.id)?'owned':'locked'}" data-detail="${esc(h.id)}" aria-label="${esc(h.name)} 상세 정보"><div class="collection-art">${portraitMarkup(h,isOwned(h.id)?esc(h.symbol):'🔒')}</div><div class="collection-tile-foot"><strong>${esc(h.name)}</strong><span>${isOwned(h.id)?'보유':'미보유'}</span></div></button>`).join('')||'<p class="muted collection-empty">일치하는 캐릭터가 없습니다.</p>';
   }
   function showCharacterDetail(id:string){
@@ -330,7 +449,7 @@
     $('characterDetailTitle').textContent=h.name;
     const passives=PASSIVES[h.id];
     const deck=implemented?h.deck:[];
-    $('characterDetailContent').innerHTML=`<div class="detail-head"><div class="detail-portrait">${portraitMarkup(h,owned?esc(h.symbol):'🔒')}</div><div><span class="pill">${owned?'보유':'미보유'}</span><h3>${esc(h.name)}</h3><p>${esc(h.role)}</p>${implemented?`<div class="detail-stats"><span>체력 <b>${h.maxHp}</b></span><span>속도 <b>${h.speed[0]}~${h.speed[1]}</b></span></div>`:'<p class="muted">해당 캐릭터의 상세 데이터와 덱은 추후 추가될 예정입니다.</p>'}</div></div>${implemented?`<div class="detail-block"><h3>전투 패시브</h3>${passiveDescriptions(passives)}</div><div class="detail-block"><h3>고정 덱 · ${deck.length}장</h3><div class="detail-deck">${deck.map((c:any)=>`<div class="detail-card"><span>${esc(c.name)}</span><small>${esc(T[c.type]||c.type)} · 위력 ${c.power} · 마력 ${c.manaCost}</small>${effectDescription(c.description,'효과 없음')}</div>`).join('')}</div></div>`:''}`;
+    $('characterDetailContent').innerHTML=`<div class="detail-head"><div class="detail-portrait">${portraitMarkup(h,owned?esc(h.symbol):'🔒')}</div><div><span class="pill">${owned?'보유':'미보유'}</span><h3>${esc(h.name)}</h3><p>${esc(h.role)}</p>${implemented?`<div class="detail-stats"><span>체력 <b>${h.maxHp}</b></span><span>속도 <b>${h.speed[0]}~${h.speed[1]}</b></span></div>`:'<p class="muted">해당 캐릭터의 상세 데이터와 덱은 추후 추가될 예정입니다.</p>'}</div></div>${implemented?`<div class="detail-block"><h3>전투 패시브</h3>${passiveDescriptions(passives)}</div><div class="detail-block"><h3>고정 덱 · ${deck.length}장</h3><div class="detail-deck">${deck.map((c:any)=>`<div class="detail-card"><span>${esc(c.name)}</span><small>${baseCardStats(c)}</small>${effectDescription(c.description,'효과 없음')}</div>`).join('')}</div></div>`:''}`;
     $('characterDetailPanel').classList.remove('hidden');
   }
   function renderFormation(){
@@ -500,7 +619,6 @@
         raidProgress=campaign.recordClear(raidProgress,raidRoute.index,raidRoute.difficulty);
         saveRaidProgress();
       }
-      unlockAfterWin();
     }
     $('returnToRaid').classList.toggle('hidden',game.status!=='WON'&&game.status!=='LOST');
     const planning=game.status==='PLANNING';
@@ -529,7 +647,7 @@
     $('hand').innerHTML=hero.hand.length?hero.hand.map((c:CardDefinition,index:number)=>{
       const used=hero.slots.some((s:any)=>s.cardUid===c.uid);
       const offset=hero.hand.length>1 ? index*2/(hero.hand.length-1)-1 : 0;
-      return `<button class="hand-card ${used?'assigned':''} card-type-${c.type.toLowerCase()}" data-card="${esc(c.uid)}" style="--fan-angle:${(offset*4).toFixed(2)}deg;--fan-drop:${(offset*offset*10).toFixed(2)}px" ${!planning||hero.hp<=0?'disabled':''} aria-label="${esc(c.name)}, 위력 ${game.finalPower(hero,c)}, 마력 ${game.manaCost(hero,c)}"><div class="card-title">${esc(c.name)}</div><div class="card-power" title="최종 카드 위력">${game.finalPower(hero,c)}</div><div class="card-mana" title="소모 마력">${game.manaCost(hero,c)}</div><div class="card-art">${cardIllustration(c)}</div><div class="card-type-label">${glyph[c.type]} ${esc(T[c.type]||c.type)}${c.type==='MULTI_ATTACK'?` · ${c.hitCount}타`:''}</div><div class="card-effect-text">${esc(c.description||'추가 효과 없음')}</div><div class="card-assignment">${used?'장착됨 · 다른 슬롯으로 이동 가능':c.type==='SPECIAL'?'클릭하면 즉시 사용':'클릭하여 장착'}</div></button>`;
+      return `<button class="hand-card ${used?'assigned':''} card-type-${c.type.toLowerCase()}" data-card="${esc(c.uid)}" ${c.cast?`title="${esc(liveCardDescription(c))}"`: ''} style="--fan-angle:${(offset*4).toFixed(2)}deg;--fan-drop:${(offset*offset*10).toFixed(2)}px" ${!planning||hero.hp<=0?'disabled':''} aria-label="${esc(c.name)}, 위력 ${game.finalPower(hero,c)}, 마력 ${game.manaCost(hero,c)}"><div class="card-title">${esc(c.name)}</div><div class="card-power" title="최종 카드 위력">${game.finalPower(hero,c)}</div><div class="card-mana" title="소모 마력">${game.manaCost(hero,c)}</div><div class="card-art">${cardIllustration(c)}</div><div class="card-type-label">${glyph[c.type]} ${esc(T[c.type]||c.type)}${c.type==='MULTI_ATTACK'?` · ${c.hitCount}타`:''}</div><div class="card-effect-text">${esc(liveCardDescription(c))}</div><div class="card-assignment">${used?'장착됨 · 다른 슬롯으로 이동 가능':c.type==='SPECIAL'?'클릭하면 즉시 사용':'클릭하여 장착'}</div></button>`;
     }).join(''):'<p class="muted">현재 손패가 없습니다.</p>';
     $('battleStage').textContent=planning?'행동 지정 단계':game.status==='REVIEW'?'턴 전투 결과':game.status==='WON'?'레이드 성공!':'레이드 실패';
     $('stageHelp').textContent=planning?'① 아군 슬롯 선택 → ② 일반 카드 장착 또는 특수 카드 즉시 발동 → ③ 적 슬롯으로 드래그해 합 연결':game.status==='REVIEW'?'전투 기록을 확인하고 다음 턴을 진행하세요.':'편성 화면에서 새 전투를 시작할 수 있습니다.';
