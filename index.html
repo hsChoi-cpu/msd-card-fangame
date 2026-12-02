@@ -54,7 +54,8 @@
         <h2>출전 캐릭터 편성</h2>
         <p class="muted">등록된 캐릭터 중 출전할 인원을 선택합니다. 선택 순서에 따라 행동 슬롯이 배분됩니다.</p>
         <p id="formationRaid" class="formation-raid"></p>
-        <div class="formation-toolbar"><button id="formationToRaid" class="ghost" type="button">← 보스 선택</button><span id="partyCount" class="pill">0 / 6명</span><button id="applyParty" class="primary">레이드 시작 →</button></div>
+        <div class="formation-toolbar"><button id="formationToRaid" class="ghost" type="button">← 보스 선택</button><span id="partyCount" class="pill"></span><button id="applyParty" class="primary">레이드 시작 →</button></div>
+        <p id="formationFeedback" class="small hidden" role="status"></p>
       </section>
       <div class="formation-columns">
         <section class="panel formation-available"><div class="section-top"><div><div class="eyebrow">AVAILABLE UNITS</div><h2>캐릭터 목록</h2></div></div><div id="partyPicker" class="roster"></div></section>
@@ -65,7 +66,7 @@
     <main id="battleScreen" class="screen hidden">
       <div class="battle-topline"><div><div class="eyebrow">02 / RAID BATTLE</div><h2 id="battleStage">행동 지정 단계</h2><p id="stageHelp" class="small muted">아군 슬롯 → 손패 카드 → 장착된 슬롯을 적 슬롯으로 드래그</p></div><div class="toolbar-buttons"><button id="returnToRaid" class="ghost hidden" type="button">보스 선택으로</button><button id="clearSlot" class="ghost">장착 해제</button><button id="execute" class="primary">⚔ 전투 실행</button><button id="nextTurn" class="primary hidden">다음 턴 →</button><button id="reset" class="ghost">↻ 다시 시작</button></div></div>
 
-      <section class="battle-arena" id="battleArena" aria-label="전투 화면"><div id="allySkillInfo" class="arena-skill-info ally-info" role="tooltip" aria-live="off" aria-hidden="true"></div><div id="enemySkillInfo" class="arena-skill-info enemy-info" role="tooltip" aria-live="off" aria-hidden="true"></div><svg id="clashConnections" class="clash-connections" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"></svg>
+      <section class="battle-arena" id="battleArena" aria-label="전투 화면"><div id="allySkillInfo" class="arena-skill-info ally-info" role="tooltip" aria-live="off" aria-hidden="true"></div><div id="enemySkillInfo" class="arena-skill-info enemy-info" role="tooltip" aria-live="off" aria-hidden="true"></div><div class="battle-scenery" aria-hidden="true"><div class="scenery-skyline"></div><div class="scenery-buildings"></div><div class="scenery-road"></div></div><svg id="intentConnections" class="intent-connections" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"></svg><svg id="clashConnections" class="clash-connections" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"></svg>
         <div class="arena-side allies-side"><div class="arena-heading"><span>ALLIED PARTY</span><span>아군</span></div><div id="heroes" class="battle-heroes"></div></div>
         <div class="arena-center" aria-hidden="true"><span>VS</span></div>
         <div class="arena-side enemy-side"><div class="arena-heading"><span>RAID BOSS</span><span id="phaseBadge" class="phase">PHASE 1</span></div><div id="intents" class="battle-intents" aria-label="보스 행동 슬롯"></div><div class="boss-portrait"><button type="button" class="boss-silhouette unit-sprite" id="bossSprite" data-unit="boss" aria-haspopup="dialog" aria-label="심연의 군주 전투 정보"></button></div><div id="bossVitals"></div><button id="targetBody" class="body-target">합 연결 해제 · 보스 본체 공격</button></div>
@@ -107,7 +108,18 @@
       <p id="reportKeywordDefinition"></p>
     </aside>
   </dialog>
-  <div id="settingsPanel" class="special-target-overlay hidden" role="dialog" aria-modal="true" aria-label="설정"><div class="panel settings-dialog"><div class="modal-top"><h2>설정</h2><button id="closeSettings" class="ghost">✕</button></div><p class="muted">시스템 설정은 추후 확장 예정입니다.</p><label class="toggle-label"><input id="animationsToggle" type="checkbox" checked/> 화면 애니메이션 사용</label><p class="small muted">진행 데이터는 이 브라우저에 저장됩니다.</p></div></div>
+  <div id="settingsPanel" class="special-target-overlay hidden" role="dialog" aria-modal="true" aria-label="설정"><div class="panel settings-dialog"><div class="modal-top"><h2>설정</h2><button id="closeSettings" class="ghost">✕</button></div><label class="toggle-label"><input id="animationsToggle" type="checkbox" checked/> 화면 애니메이션 사용</label><section class="idle-settings" aria-labelledby="idleSettingsTitle">
+      <h3 id="idleSettingsTitle">전투 대기 스프라이트</h3>
+      <div class="idle-controls">
+        <label for="idleCharacter">캐릭터</label><select id="idleCharacter"></select>
+        <div id="idlePreview" class="idle-preview" aria-label="대기 스프라이트 미리보기"></div>
+        <label for="idleImage">이미지 파일</label><input id="idleImage" type="file" aria-describedby="idleFormats" />
+      </div>
+      <p id="idleFormats" class="small muted">PNG · WebP · JPG, 최대 5MB, 가로·세로 각각 4096px 이하</p>
+      <button id="idleReset" class="ghost tiny" type="button">기본 이미지로 복원</button>
+      <p id="idleStatus" class="small" role="status"></p>
+      <p class="small muted">등록한 이미지는 이 브라우저의 전투 화면과 확대 화면에 적용됩니다.</p>
+    </section></div></div>
   <div id="discardChoicePanel" class="special-target-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="discardChoiceTitle">
     <div class="panel special-target-dialog"><h2 id="discardChoiceTitle">버릴 카드 선택</h2><p class="muted small">카드 버리기 효과의 대상을 직접 선택합니다. 이미 장착된 카드는 제외됩니다.</p><div id="discardChoiceList" class="special-target-choices"></div></div>
   </div>

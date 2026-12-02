@@ -43,7 +43,14 @@ declare const require: (path:string)=>any;
       return BOSS_MOVES[pool[battle.randint(0,pool.length-1)]];
     }
   };
-  function actionSlotCounts(partySize:number,turn:number,maxSlots=6,livingCount=partySize):number[] {
+  const MAX_ACTION_SLOTS=6;
+  function partySizeError(size:number,limit:number):string {
+    if(!Number.isInteger(limit)||limit<1||limit>6)return '최대 출전 수는 1~6이어야 합니다.';
+    if(size<1)return '출전 캐릭터는 최소 1명이 필요합니다.';
+    if(size>limit)return `최대 ${limit}명까지 출전할 수 있습니다. 편성에서 초과 인원을 제외해 주세요.`;
+    return '';
+  }
+  function actionSlotCounts(partySize:number,turn:number,maxSlots=MAX_ACTION_SLOTS,livingCount=partySize):number[] {
     const total=Math.min(maxSlots,partySize+turn-1);
     const base=Math.floor(total/livingCount), extra=total%livingCount;
     return Array.from({length:livingCount},(_,index)=>base+(index<extra?1:0));
@@ -70,6 +77,8 @@ declare const require: (path:string)=>any;
     partyIds: string[];
     maxPartySize: number;
     encounter: BossEncounter;
+    private allocatedSlotTurn=0;
+    private allocatedSlots=new Map<string,number>();
 
     constructor(rng:()=>number=Math.random, options: {partyIds?:string[];maxPartySize?:number;encounter?:BossEncounter}={}) {
       this.rng=rng;
@@ -119,8 +128,11 @@ declare const require: (path:string)=>any;
     shuffle(arr) { for(let i=arr.length-1;i>0;i--){let j=this.randint(0,i);[arr[i],arr[j]]=[arr[j],arr[i]];} return arr; }
     reset() {
       this.turn=0;this.serial=0;this.log=[];this.events=[];this.status='PLANNING';this.phase=1;this.effectDepth=0;this.effectBudget=0;this.uidCounter=0;this.pendingDiscards=[];
-      if(!Number.isInteger(this.maxPartySize)||this.maxPartySize<1||this.maxPartySize>6)throw new Error('최대 출전 수는 1~6이어야 합니다.');
-      if(!this.partyIds.length||this.partyIds.length>this.maxPartySize||new Set(this.partyIds).size!==this.partyIds.length)throw new Error('출전 인원/중복 편성이 올바르지 않습니다.');
+      this.allocatedSlotTurn=0;
+      this.allocatedSlots.clear();
+      const partyError=partySizeError(this.partyIds.length,this.maxPartySize);
+      if(partyError)throw new Error(partyError);
+      if(new Set(this.partyIds).size!==this.partyIds.length)throw new Error('출전 캐릭터를 중복 편성할 수 없습니다.');
       const selected=this.partyIds.map(id=>{
         const found=HEROES.find(h=>h.id===id);
         if(!found)throw new Error(`알 수 없는 캐릭터: ${id}`);
@@ -292,8 +304,8 @@ declare const require: (path:string)=>any;
       for(let i=0;i<n;i++){
         if(!unit.deck.length){if(!unit.discard.length)break;unit.deck=this.shuffle(unit.discard.splice(0));}
         const card=unit.deck.pop();
-      unit.hand.push(card);
-      heroRules.get(unit.id)?.onDeal?.(this,unit,card);
+        unit.hand.push(card);
+        heroRules.get(unit.id)?.onDeal?.(this,unit,card);
       }
     }
     // Special cards are played directly from the owner's hand during planning.
@@ -335,8 +347,11 @@ declare const require: (path:string)=>any;
       while(unit.hand.length>7){
         const index=this.randint(0,unit.hand.length-1);
         const [removed]=unit.hand.splice(index,1);
-        unit.discard.push(removed);
-        this.note(`${unit.name}: 손패 7장 초과 → [${removed.name}] 무작위 버림`);
+        if(removed.expiresAtTurnEnd)this.moveUsedCard(unit,removed);
+        else{
+          unit.discard.push(removed);
+          this.note(`${unit.name}: 손패 7장 초과 → [${removed.name}] 무작위 버림`);
+        }
         this.emit('HAND_OVERFLOW_DISCARDED',{ownerId:unit.id,cardId:removed.id,cardUid:removed.uid});
         count++;
       }
@@ -364,19 +379,9 @@ declare const require: (path:string)=>any;
       const living=this.allies.filter(u=>u.hp>0);
       if(!living.length){this.status='LOST';return;}
       if(this.boss.hp<=0){this.status='WON';return;}
-      const slotCounts=actionSlotCounts(this.allies.length,this.turn,this.maxPartySize,living.length);
-      for(const unit of this.allies){unit.slots=[];unit.usedThisTurn=0;}
-      for(const [index,unit] of living.entries()){
-        unit.slots=Array.from({length:slotCounts[index]},(_,i)=>({id:`${unit.id}-t${this.turn}-s${i}`,ownerId:unit.id,speed:this.speedFor(unit),cardUid:null,targetIntentId:null}));
-        const n=this.turn===1?unit.slots.length+2:unit.lastTurnUsed;
-        this.draw(unit,n);
-        heroRules.get(unit.id)?.onTurnHand?.(this,unit);
-        this.replenishHand(unit);
-        this.note(`${unit.name}: ${n}장 드로우 요청 (손패 ${unit.hand.length}장)`);
-      }
+      const bossSlots=this.prepareAlliedSlots(living);
       const taunter=this.getUnit(this.boss.keywords.TAUNT?.sourceId);
       const forcedTarget=taunter?.hp>0?taunter:null;
-      const bossSlots=slotCounts.reduce((sum,count)=>sum+count,0);
       const planned=this.encounter.planMoves?.(this,bossSlots);
       this.boss.intents=Array.from({length:bossSlots},(_,i)=>{
         const move=planned?.[i]??this.encounter.pickMove?.(this,i)??this.encounter.moves[this.randint(0,this.encounter.moves.length-1)];
@@ -384,6 +389,45 @@ declare const require: (path:string)=>any;
         const target=m.type==='GUARD'?'boss':(forcedTarget??living[this.randint(0,living.length-1)])?.id??'boss';
         return {id:`boss-t${this.turn}-s${i}`,ownerId:'boss',speed:this.speedFor(this.boss),card:m,targetId:target};
       });
+    }
+    private prepareAlliedSlots(living:Combatant[]):number {
+      const previous=this.allocatedSlots;
+      const previousTotal=[...previous.values()].reduce((sum,count)=>sum+count,0);
+      if(this.allocatedSlotTurn===this.turn)return previousTotal;
+
+      const counts=actionSlotCounts(this.allies.length,this.turn,MAX_ACTION_SLOTS,living.length);
+      const total=counts.reduce((sum,count)=>sum+count,0);
+      // Reassigning the previous turn's slots after a casualty is independent of growth.
+      const membershipChanged=previous.size!==living.length||living.some(unit=>!previous.has(unit.id));
+      const withoutGrowth=membershipChanged
+        ?actionSlotCounts(this.allies.length,this.turn,previousTotal,living.length):null;
+      let remainingGrowth=this.turn>1?Math.max(0,total-previousTotal):0;
+      const allocated=new Map(living.map((unit,index)=>[unit.id,counts[index]]));
+      this.allocatedSlotTurn=this.turn;
+      this.allocatedSlots=allocated;
+      for(const unit of this.allies){unit.slots=[];unit.usedThisTurn=0;}
+      for(const unit of living){
+        unit.slots=Array.from({length:allocated.get(unit.id)!},(_,i)=>({id:`${unit.id}-t${this.turn}-s${i}`,ownerId:unit.id,speed:this.speedFor(unit),cardUid:null,targetIntentId:null}));
+      }
+      for(const [index,unit] of living.entries()){
+        const normal=this.turn===1?unit.slots.length+2:unit.lastTurnUsed;
+        const prior=Math.max(previous.get(unit.id)??0,withoutGrowth?.[index]??0);
+        const gained=Math.min(remainingGrowth,Math.max(0,unit.slots.length-prior));
+        remainingGrowth-=gained;
+        this.draw(unit,normal);
+        const beforeBonus=unit.hand.length;
+        if(gained)this.draw(unit,gained);
+        const drawn=unit.hand.length-beforeBonus;
+        if(gained){
+          this.note(`${unit.name}: 행동 슬롯 +${gained} · 추가 드로우 ${drawn}장`);
+          this.emit('SLOT_BONUS_DRAW',{ownerId:unit.id,slotsGained:gained,count:drawn});
+        }
+        heroRules.get(unit.id)?.onTurnHand?.(this,unit);
+        this.replenishHand(unit);
+        if(drawn)this.discardHandOverflow(unit);
+        this.note(`${unit.name}: ${normal}장 드로우 요청 (손패 ${unit.hand.length}장)`);
+      }
+      return total;
     }
     cardForSlot(slot){let hero=this.getUnit(slot.ownerId);return hero?.hand.find(c=>c.uid===slot.cardUid)||null;}
     assignCard(slotId,cardUid){
@@ -975,7 +1019,7 @@ declare const require: (path:string)=>any;
     });
     return errors;
   }
-  const api={RaidBattle,HEROES,PASSIVES,BOSS_MOVES,K,T,PLAYER_KEYWORDS,CAST_TRIGGERS:playables.triggers,actionSlotCounts,passiveList,validateCard,boundedKeyword,sortSlotsBySpeed};
+  const api={RaidBattle,HEROES,PASSIVES,BOSS_MOVES,K,T,PLAYER_KEYWORDS,CAST_TRIGGERS:playables.triggers,actionSlotCounts,partySizeError,passiveList,validateCard,boundedKeyword,sortSlotsBySpeed};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.RaidEngine=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 660" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#18273c"/><stop offset=".63" stop-color="#526176"/><stop offset="1" stop-color="#9d8783"/>
+    </linearGradient>
+    <linearGradient id="towers" x2="0" y2="1">
+      <stop stop-color="#28394e"/><stop offset="1" stop-color="#536174"/>
+    </linearGradient>
+    <pattern id="lights" width="15" height="12" patternUnits="userSpaceOnUse">
+      <path d="M2 2h4v2H2zm7 0h3v2H9z" fill="#9ba0ae" opacity=".23"/>
+    </pattern>
+    <path id="city" d="M0 145h62v-25h44v-25h63v90h24V80h10V65h33v15h13v80h35v-47h42V93h59v59h26v-16h62v-28h21V78h11V54h10v24h33v30h12v48h36v-39h48v-15h30v15h15v29h24v-20h52v62h26v-75h25V79h29V59h7v20h41v34h13v33h27v-16h55v50h33v-85h59V81h23v14h38v62h54v-18h41v-32h48v51h26v-31h36v-22h44v36h71v-26h27v234H0z"/>
+  </defs>
+  <rect width="1440" height="660" fill="url(#sky)"/>
+  <path fill="#8a8798" opacity=".14" d="M0 120q182-44 381-38t323-6q183-44 370-20l366 7v20q-260-8-378 5T690 115q-182 13-305 6T0 150z"/>
+  <use href="#city" fill="url(#towers)"/>
+  <use href="#city" fill="url(#lights)"/>
+</svg>

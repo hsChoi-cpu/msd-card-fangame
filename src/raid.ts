@@ -19,6 +19,29 @@ interface RaidProgress {
   const bosses: (RaidBossEntry | null)[] = [
     root.AbaddonRaid ?? null, null, null, null, null, null, null, null, null, null, null, null
   ];
+  // Raid selection and progression share the same zero-based boss position.
+  const partyLimits: readonly Readonly<Record<RaidDifficulty,number>>[] = [
+    {OMEN:3,CALAMITY:3,OBLIVION:6}, // 1. Abaddon
+    {OMEN:3,CALAMITY:3,OBLIVION:6},
+    {OMEN:3,CALAMITY:3,OBLIVION:6},
+    {OMEN:3,CALAMITY:3,OBLIVION:6},
+    {OMEN:2,CALAMITY:4,OBLIVION:6},
+    {OMEN:2,CALAMITY:4,OBLIVION:6},
+    {OMEN:2,CALAMITY:4,OBLIVION:6},
+    {OMEN:2,CALAMITY:5,OBLIVION:6},
+    {OMEN:3,CALAMITY:5,OBLIVION:6},
+    {OMEN:2,CALAMITY:6,OBLIVION:6},
+    {OMEN:1,CALAMITY:6,OBLIVION:6},
+    {OMEN:1,CALAMITY:6,OBLIVION:6}
+  ];
+
+  function partyLimit(index:number,difficulty:RaidDifficulty):number {
+    if(!Number.isInteger(index)||!partyLimits[index]||!difficulties.includes(difficulty)){
+      throw new RangeError('올바른 보스와 난이도를 선택해 주세요.');
+    }
+    return partyLimits[index][difficulty];
+  }
+
   const regularClearCount = bosses.length * 2;
 
   function readProgress(value: unknown): RaidProgress {
@@ -58,7 +81,7 @@ interface RaidProgress {
     return {...progress, regularClears: progress.regularClears + 1};
   }
 
-  const api = {difficulties, bosses, regularClearCount, readProgress, isUnlocked, isCleared, recordClear};
+  const api = {difficulties, bosses, regularClearCount, partyLimit, readProgress, isUnlocked, isCleared, recordClear};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.RaidCampaign = api;
 })(typeof window !== 'undefined' ? window : globalThis);

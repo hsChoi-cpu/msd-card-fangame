@@ -32,8 +32,7 @@
 .intent-tooltip-stats span{font-size:11px;border:1px solid #435e7d;border-radius:5px;padding:3px 6px;background:#20324c}
 .intent-tooltip p{font-size:12px;color:#d2deef;line-height:1.6;margin:10px 0}
 .intent-tooltip-target{font-size:12px;color:#f2b6ba;border-top:1px solid #40506a;padding-top:9px}
-/* Template-inspired cards: power circle top-left, mana circle top-right,
-   illustration (unfilled), type pill and effect area. */
+/* Card frame, upper badges, type and effects. */
 .hand-panel .hand-card{position:relative;box-sizing:border-box;display:flex;flex-direction:column;flex:none;width:202px;min-width:202px;height:336px;min-height:336px;padding:34px 12px 11px;gap:0;overflow:visible;border:2px solid #76889f;border-radius:11px;background:linear-gradient(170deg,#25334b,#131e30);box-shadow:0 5px 18px #0006;color:#eff4ff;transition:transform .15s,border-color .15s}
 .hand-panel .hand-card:hover{z-index:6;transform:translateY(-6px);border-color:#e5c390}
 .hand-panel .hand-card.assigned{opacity:.65}
@@ -41,9 +40,9 @@
 .card-power,.card-mana{position:absolute;top:-12px;width:42px;height:42px;border:3px solid #0a0e17;border-radius:50%;background:#ded8c9;color:#202535;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:900;z-index:2;box-shadow:0 2px 7px #0009}
 .card-power{left:-12px}
 .card-mana{right:-12px;background:#e2ebff;color:#2634a0;border-color:#5264cf}
-.card-art{border:2px solid #63748f;border-radius:3px;background:linear-gradient(135deg,#111d31,#1c2b41);height:118px;flex:none;display:flex;align-items:center;justify-content:center;overflow:hidden;margin:0 1px 9px}
-.card-art img{display:block;width:100%;height:100%;object-fit:cover}
-.card-art-placeholder{font-size:11px;color:#748ba7;letter-spacing:.05em}
+
+
+
 .card-type-label{align-self:center;border:1px solid #8595ad;background:#33455e;color:#e8f0ff;border-radius:99px;padding:3px 16px;font-size:12px;font-weight:800;margin:0 0 9px;line-height:1.5}
 .card-effect-text{display:block;flex:1;min-height:80px;border:1px solid #53657e;border-radius:3px;background:#0e192a;padding:10px 8px;font-size:11px;line-height:1.55;text-align:left;overflow-y:auto;overflow-wrap:anywhere;color:#d9e5f4}
 .card-assignment{font-size:10px;color:#c4cbdb;padding:6px 0 0;text-align:center;min-height:20px}
@@ -209,7 +208,7 @@ body.battle-active .card-title{font-size:10px;min-height:23px;line-height:1.15}
 body.battle-active .card-power,body.battle-active .card-mana{top:-6px;width:28px;height:28px;border-width:2px;font-size:12px}
 body.battle-active .card-power{left:-5px}
 body.battle-active .card-mana{right:-5px}
-body.battle-active .card-art{height:32%;min-height:25px;margin-bottom:4px}
+
 body.battle-active .card-type-label{font-size:9px;padding:1px 7px;margin:0 0 4px}
 body.battle-active .card-effect-text{min-height:0;overflow-y:auto;font-size:9px;padding:3px 5px;line-height:1.25;scrollbar-width:thin}
 body.battle-active .card-assignment{font-size:8px;padding:3px 0 0;min-height:0}
@@ -233,7 +232,7 @@ body.battle-active .combat-report .logs{height:min(34dvh,220px)}
 .battle-arena .intent-tooltip{display:none!important}
 @media(max-width:900px){body.battle-active .battle-arena{grid-template-columns:minmax(0,1.42fr) 15px minmax(0,.88fr)}body.battle-active .battle-hero .hero-body{height:clamp(55px,14dvh,115px)}body.battle-active .hero-body small{display:none}}
 @media(max-width:640px){body.battle-active .shell{padding:5px}body.battle-active .masthead h1 span{display:none}body.battle-active .masthead h1{font-size:14px}body.battle-active .battle-topline .eyebrow,body.battle-active #stageHelp{display:none}body.battle-active .battle-topline{flex-wrap:nowrap}body.battle-active .toolbar-buttons button{padding:4px;font-size:9px}body.battle-active .battle-arena{grid-template-columns:minmax(0,1.45fr) 7px minmax(0,.85fr);padding-top:70px}body.battle-active .arena-center span{display:none}body.battle-active .hero-body strong{font-size:8px}body.battle-active .battle-bottom{grid-template-columns:125px minmax(0,1fr)}body.battle-active .mana-panel{padding:6px}body.battle-active .arena-skill-info{width:46%;font-size:10px}body.battle-active .hero-health>span{font-size:8px}}
-@media(max-height:650px){body.battle-active #battleScreen{grid-template-rows:auto minmax(0,1fr) minmax(128px,26dvh)}body.battle-active .battle-arena{padding-top:58px}body.battle-active .battle-hero .hero-body{height:clamp(46px,12dvh,90px)}body.battle-active .boss-silhouette{height:clamp(54px,13dvh,110px)}body.battle-active .card-art{height:25%}body.battle-active .arena-skill-info{max-height:85px}}
+@media(max-height:650px){body.battle-active #battleScreen{grid-template-rows:auto minmax(0,1fr) minmax(128px,26dvh)}body.battle-active .battle-arena{padding-top:58px}body.battle-active .battle-hero .hero-body{height:clamp(46px,12dvh,90px)}body.battle-active .boss-silhouette{height:clamp(54px,13dvh,110px)}body.battle-active .arena-skill-info{max-height:85px}}
 
 /* Battle HUD and the clipboard opened from a unit's sprite. */
 body.battle-active #battleScreen {
@@ -467,18 +466,9 @@ body.battle-active .card-effect-text { font-size: clamp(9px, .85vw, 12px); }
 .report-summary-card strong, .report-deck-card strong { display: block; overflow-wrap: anywhere; }
 .report-summary-card strong { margin-top: 3px; font-size: clamp(10px, 1.2vw, 14px); }
 .report-card-count { color: #604629; font-size: clamp(12px, 1.9vw, 23px); font-weight: 800; white-space: nowrap; }
-.report-card-art {
-  display: grid;
-  width: 100%;
-  aspect-ratio: 4 / 5;
-  place-items: center;
-  border: 1px solid #c7b798;
-  border-radius: 2px;
-  background: #e9dec5;
-  overflow: hidden;
-}
-.report-card-art img { width: 100%; height: 100%; object-fit: contain; }
-.report-card-art .card-art-placeholder { color: #786d59; font-size: clamp(8px, 1vw, 11px); text-align: center; }
+
+
+
 .report-deck {
   display: grid;
   grid-template-columns: minmax(110px, 1fr) minmax(0, 1.3fr);
@@ -490,10 +480,9 @@ body.battle-active .card-effect-text { font-size: clamp(9px, .85vw, 12px); }
 .report-deck-list { display: grid; gap: 5px; padding: 2px; }
 .report-deck-card {
   display: grid;
-  grid-template-columns: clamp(22px, 3.5vw, 47px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  gap: 5px;
-  padding: 4px;
+  padding: 7px 6px;
   border: 1px solid #b09b7d;
   border-radius: 3px;
   text-align: left;
@@ -517,7 +506,7 @@ body.battle-active .card-effect-text { font-size: clamp(9px, .85vw, 12px); }
   .unit-focus-sprite { height: min(37dvh, 300px); }
   .report-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .report-deck { grid-template-columns: minmax(75px, 1fr) minmax(0, 1.2fr); font-size: 11px; }
-  .report-deck-card .card-art-placeholder { display: none; }
+
 }
 @media (max-height: 640px) {
   body.battle-active #battleScreen { grid-template-rows: auto minmax(0, 1fr) minmax(131px, 29dvh); }
@@ -836,3 +825,118 @@ body.battle-active .enemy-side #targetBody {
 .report-keyword-heading span:empty { display: none; }
 .report-keyword-heading img { display: block; width: 23px; height: 23px; object-fit: contain; }
 .report-keyword-popover p { margin: 8px 0 0; white-space: pre-wrap; }
+
+#formationFeedback { color: #ffb9bd; margin-top: 8px; }
+.roster-item[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+
+/* Card frames keep their dimensions while the effect copy fills the body. */
+body.battle-active .hand-panel .card-title { flex-shrink: 0; }
+body.battle-active .hand-panel .card-effect-text {
+  width: 100%;
+  padding: 5px 6px;
+  line-height: 1.42;
+  overscroll-behavior: contain;
+}
+.card-mana.special-card-mana,
+body.battle-active .card-mana.special-card-mana { left: 50%; right: auto; translate: -50% 0; }
+body.battle-active .hand-card.card-type-special { padding-top: 26px; }
+body.battle-active .hand-card.card-type-special .card-title { padding-inline: 1px; }
+.detail-card:has(.special-card-mana), .report-card-effect:has(.special-card-mana) { position: relative; padding-top: 34px; }
+.arena-skill-info:has(.special-card-mana) { padding-top: 32px; }
+.detail-card .special-card-mana, .unit-report .special-card-mana, .arena-skill-info .special-card-mana,
+body.battle-active .unit-report .special-card-mana, body.battle-active .arena-skill-info .special-card-mana {
+  top: 3px;
+  width: 25px;
+  height: 25px;
+  border-width: 2px;
+  font-size: 12px;
+}
+
+/* Each backdrop layer shares the arena coordinate space. */
+body.battle-active .battle-arena { background: #1b2838; }
+.battle-scenery, .battle-scenery > div, .battle-scenery::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.battle-scenery { z-index: -1; overflow: hidden; }
+.battle-scenery > div { background-size: 100% 100%; background-position: center; background-repeat: no-repeat; }
+.scenery-skyline { background-image: url('./src/scenery/city-skyline.svg'); }
+.scenery-buildings { background-image: url('./src/scenery/city-buildings.svg'); }
+.scenery-road { background-image: url('./src/scenery/city-road.svg'); }
+.battle-scenery::after {
+  content: '';
+  background: linear-gradient(180deg, #0d152680, transparent 29%, transparent 69%, #090e18a6),
+    radial-gradient(ellipse at center 64%, transparent 25%, #0a111d4a);
+}
+body.battle-active .battle-hero {
+  margin-bottom: calc((2 - var(--unit-depth, 2)) * clamp(6px, 2dvh, 19px));
+}
+body.battle-active .battle-hero .hero-body {
+  position: relative;
+  z-index: var(--unit-depth, 2);
+  width: calc(100% * var(--unit-scale, 1));
+  height: clamp(63px, calc(16dvh * var(--unit-scale, 1)), 150px);
+}
+body.battle-active .battle-arena .unit-sprite { position: relative; overflow: visible; }
+body.battle-active .battle-arena .unit-sprite::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: auto 2% -5px;
+  height: clamp(9px, 2.3dvh, 24px);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #080b13c9 24%, #080b1360 52%, transparent 72%);
+  pointer-events: none;
+}
+body.battle-active .battle-arena .unit-sprite:has(img),
+body.battle-active .battle-hero.selected .hero-body:has(img),
+.unit-inspection .unit-focus-sprite:has(img) {
+  border-radius: 5px;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+body.battle-active .battle-hero.selected .hero-body img {
+  filter: drop-shadow(0 0 5px #72d7a69c);
+}
+.unit-sprite-image { object-position: center bottom; }
+body.battle-active .battle-unit-vitals { position: relative; z-index: 5; }
+body.battle-active .arena-heading { z-index: 5; }
+
+.intent-connections { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+.intent-arrow {
+  fill: none;
+  stroke: #ff8798;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  opacity: .57;
+}
+.intent-arrow.highlight { stroke-width: 3; opacity: 1; }
+.intent-arrow.dimmed { opacity: .19; }
+@media (max-width: 760px) { .scenery-buildings { background-size: max(100%, 660px) 100%; } }
+@media (max-height: 650px) {
+  body.battle-active .battle-hero .hero-body { height: clamp(46px, calc(12dvh * var(--unit-scale, 1)), 90px); }
+}
+@media (max-height: 540px) {
+  body.battle-active .battle-hero { margin-bottom: calc((2 - var(--unit-depth, 2)) * 5px); }
+  body.battle-active .battle-hero .hero-body { height: clamp(32px, calc(11dvh * var(--unit-scale, 1)), 58px); }
+}
+
+.settings-dialog { max-height: 90dvh; overflow: auto; }
+.idle-settings { border-top: 1px solid var(--line); padding-top: 10px; }
+.idle-settings h3 { margin: 0 0 8px; font-size: 15px; }
+.idle-controls { display: grid; gap: 6px; }
+.idle-controls select { padding: 6px 8px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 5px; }
+.idle-controls input { max-width: 100%; }
+.idle-preview {
+  height: 112px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  background: #0f1828;
+  border-radius: 7px;
+}
+.idle-preview img { width: 100%; height: 100%; min-height: 0; object-fit: contain; object-position: center bottom; }
+#idleStatus { color: #e9cc9f; }
+#idleStatus:empty { display: none; }

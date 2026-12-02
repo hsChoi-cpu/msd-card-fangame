@@ -14,3 +14,17 @@ assert.match(css,/\.battle-arena \.arena-skill-info/);
 assert.match(ui,/data-intent="\$\{esc\(x\.id\)\}"/);
 assert.match(ui,/data-slot="\$\{esc\(s\.id\)\}"/);
 console.log('PASS 11 V6.2 UI structure checks');
+
+for(const selector of ['intentConnections','idleCharacter','idleImage','idlePreview','idleReset']){
+  assert.ok(html.includes(`id="${selector}"`),selector);
+}
+assert.doesNotMatch(ui,/cardIllustration\(|일러스트 영역/);
+assert.match(ui,/special \? specialMana\(cost\) :/);
+assert.match(ui,/linkedIntents\.has\(intent\.id\)/);
+assert.match(ui,/game\.getUnit\(id\)\?\.hp>0/);
+assert.match(css,/\.intent-connections \{[^}]*pointer-events: none/);
+for(const layer of ['skyline','buildings','road']){
+  assert.ok(fs.existsSync(`src/scenery/city-${layer}.svg`));
+  assert.match(html,new RegExp(`class="scenery-${layer}"`));
+}
+console.log('PASS V6.7.2 card, intent, scenery and sprite controls structure checks');

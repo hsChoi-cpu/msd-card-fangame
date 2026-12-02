@@ -257,14 +257,14 @@ test('V5 잘못된 편성(중복, 초과, 미등록)을 거부',()=>{
   assert.throws(()=>new RaidBattle(()=>.4,{partyIds:[]}));
   assert.throws(()=>new RaidBattle(()=>.4,{maxPartySize:2,partyIds:fixtureIds.slice(0,3)}));
 });
-test('V5 첫 턴 미사용 손패는 다음 턴 이월, 사용 0이면 추가 드로우 0',()=>{
-  const g=make(),before=g.allies[0].hand.map(c=>c.uid);
+test('V5 첫 턴 미사용 손패는 다음 턴 이월, 사용과 슬롯 증가가 없으면 드로우 0',()=>{
+  const g=make(),ally=g.allies[1],before=ally.hand.map(c=>c.uid);
   g.resolveTurn();g.nextTurn();
-  assert.deepEqual(g.allies[0].hand.map(c=>c.uid),before);
-  assert.equal(g.allies[0].lastTurnUsed,0);
+  assert.deepEqual(ally.hand.map(c=>c.uid),before);
+  assert.equal(ally.lastTurnUsed,0);
 });
 test('V5 실제 사용한 카드만 버림으로, 다음 턴 사용 수만큼 드로우',()=>{
-  const g=make(),a=g.allies[0];
+  const g=make(),a=g.allies[1];
   const first=a.hand.map(c=>c.uid),card=a.hand[0];
   assert.equal(g.assignCard(a.slots[0].id,card.uid).ok,true);
   g.resolveTurn();

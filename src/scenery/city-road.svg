@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 660" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="asphalt" x2="0" y2="1"><stop stop-color="#353b49"/><stop offset=".54" stop-color="#272e3c"/><stop offset="1" stop-color="#171e2b"/></linearGradient>
+    <pattern id="grit" width="27" height="17" patternUnits="userSpaceOnUse">
+      <path stroke="#9d9a9e" opacity=".13" d="M1 1h2m5 7h1m9-4h2m4 9h1M3 13h3m9 2h2"/><path stroke="#0e1623" opacity=".37" d="M6 4h1m3 8h2m8-3h3"/>
+    </pattern>
+  </defs>
+  <path fill="url(#asphalt)" d="M0 395l1440-9v274H0z"/>
+  <path fill="url(#grit)" d="M0 395l1440-9v274H0z"/>
+  <path fill="#202632" d="M0 395l1440-9v7L0 404z"/>
+  <path stroke="#958e8b" opacity=".48" stroke-width="2" d="M0 407l1440-10"/>
+  <path stroke="#bbb5a4" opacity=".44" stroke-width="3" stroke-dasharray="79 59" d="M-30 450l1500-17"/>
+  <path stroke="#b39962" opacity=".47" stroke-width="3" d="M0 510l1440-20m-1440 29 1440-20"/>
+  <path stroke="#b0ab9b" opacity=".38" stroke-width="4" stroke-dasharray="110 64" d="M-90 576l1550-26"/>
+  <path fill="#a5a596" opacity=".31" d="M1175 406l12 0 112 198-17 0zm26 0h12l124 197h-18zm26-1h12l137 197h-19zm26 0h13l149 196h-19zm26-1h13l148 177v19h-6z"/>
+  <ellipse cx="485" cy="477" rx="26" ry="6" fill="#1d2631" stroke="#596071" stroke-width="1.5"/>
+  <path fill="#131c28" d="M0 647l1440-20v33H0z"/>
+  <path stroke="#555968" stroke-width="3" d="M0 644l1440-20"/>
+</svg>
