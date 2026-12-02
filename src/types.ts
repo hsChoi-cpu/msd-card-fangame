@@ -13,8 +13,10 @@ interface CardEffect extends Partial<EffectAction> {trigger:EffectTrigger;scope?
 interface CardDefinition {id:string;name:string;type:CardType;power:number;manaCost?:number;description?:string;effects:CardEffect[];uid?:string;image?:string|null;hitCount?:number;generated?:boolean;recycleGenerated?:boolean;costModifier?:number;enhanced?:boolean;reactiveGuard?:boolean;expiresAtTurnEnd?:boolean;randomCast?:'attack'|'multi'|'defense';cast?:{turn:number;trigger?:EffectTrigger;keyword?:KeywordId;target?:'SELF'|'ENEMY';potency?:number;count?:number};specialTarget?:'SELF'|'ALLY'|'ENEMY'|'ANY'}
 interface HeroTemplate {id:string;name:string;role:string;symbol:string;maxHp:number;speed:number[];color:string;deck:CardDefinition[];portrait?:string;sprite?:string}
 interface BattleEvent {type:string;turn:number;order:number;[key:string]:any}
+interface AlliedActionSlot {id:string;ownerId:string;speed:number;cardUid:string|null;targetIntentId:string|null}
+interface BossIntent {id:string;ownerId?:string;speed:number;card:CardDefinition;targetId?:string;targetSlotId?:string}
 // UI and battle logic share the following run-time shape; further refinement is safe as rules stabilize.
-interface Combatant {id:string;name:string;hp:number;maxHp:number;speed:number[];keywords:Record<string,KeywordInstance>;pending:PendingKeyword[];counter:any;evadeSource:any;deck?:CardDefinition[];hand?:CardDefinition[];discard?:CardDefinition[];exhaust?:CardDefinition[];slots?:any[];intents?:any[];role?:string;symbol?:string;color?:string;portrait?:string;sprite?:string;maxMana?:number;mana?:number;manaRegen?:number;usedThisTurn?:number;lastTurnUsed?:number;passive?:CardDefinition;passives?:CardDefinition[];[key:string]:any}
+interface Combatant {id:string;name:string;hp:number;maxHp:number;speed:number[];keywords:Record<string,KeywordInstance>;pending:PendingKeyword[];counter:any;evadeSource:any;deck?:CardDefinition[];hand?:CardDefinition[];discard?:CardDefinition[];exhaust?:CardDefinition[];slots?:any[];intents?:BossIntent[];role?:string;symbol?:string;color?:string;portrait?:string;sprite?:string;maxMana?:number;mana?:number;manaRegen?:number;usedThisTurn?:number;lastTurnUsed?:number;passive?:CardDefinition;passives?:CardDefinition[];[key:string]:any}
 
 interface BossResource {
   aliases?: readonly string[];

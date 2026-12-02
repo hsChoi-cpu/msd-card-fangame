@@ -12,9 +12,6 @@ declare const require: (path:string)=>any;
     PROTECTION:'보호', VULNERABLE:'취약', EVADE:'회피', SHIELD:'방어막',BURN:'화상',BLEED:'출혈',RUPTURE:'파열',POISON:'독',CORROSION:'부식',PARALYSIS:'마비',TAUNT:'도발',DISTRACTION:'사고 분산',DAMAGE_DOWN:'피해량 감소',LOCKDOWN:'봉쇄',MANA_BACKFLOW:'마력 역류',MANA_LEAK:'마력 누출',MARK:'표식',BREATH:'호흡',REGEN:'재생',FOCUS:'집중',DAMAGE_UP:'피해량 증가',MANA_EFFICIENCY:'마력 효율',BLESSING:'가호',LIFESTEAL:'흡혈'
   };
   const T: Record<string,string> = { ATTACK:'공격', GUARD:'방어', EVADE:'회피', COUNTER:'반격', SPECIAL:'특수', MULTI_ATTACK:'연속 공격' };
-  const eff = (trigger: EffectTrigger, keyword: KeywordId, potency?: number, count?: number, target: EffectTarget='SELF') => ({trigger,action:'APPLY_KEYWORD',keyword,potency,count,target});
-  // Optional illustration path: set the returned card's image field to 'assets/cards/filename.png'.
-  const card = (id,name,type,power,description='',effects=[]) => ({id,name,type,power,description,effects,image:null as string | null,manaCost: type==='ATTACK'?(power>=15?3:2):type==='EVADE'?(power>=15?3:2):type==='COUNTER'?(power>=15?3:2):type==='GUARD'?(power>=15?2:1):0});
   const playables=root.PlayableHeroes??require('./heroes.js');
   const HEROES:PlayableHero[]=playables.heroes;
   const PLAYER_KEYWORDS=playables.plants.keywords;
@@ -27,21 +24,14 @@ declare const require: (path:string)=>any;
   function passiveList(definition?:CardDefinition|CardDefinition[]):CardDefinition[] {
     return Array.isArray(definition)?definition:definition?[definition]:[];
   }
-  const BOSS_MOVES: CardDefinition[] = [
-    card('b1','심연의 참격','ATTACK',15,'단일 공격'),
-    {...card('b2','파쇄 일격','MULTI_ATTACK',19,'3연속 공격'),hitCount:3},
-    card('b3','침식의 발톱','ATTACK',12,'적중 시 취약 1 · 횟수 2 및 출혈 2 · 횟수 2',[eff('ON_HIT','VULNERABLE',1,2,'TARGET'),eff('ON_HIT','BLEED',2,2,'TARGET')]),
-    card('b4','압도적인 일격','ATTACK',23,'강력한 단일 공격'),
-    card('b5','심연의 가호','GUARD',12,'방어막을 생성하고 보호 1 획득',[eff('ON_USE','PROTECTION',1)]),
-    card('b6','파멸의 일격','ATTACK',26,'2페이즈 강공격')
-  ];
-  const PRACTICE_ENCOUNTER: BossEncounter = {
-    name:'심연의 군주', maxHp:260, speed:[3,8], symbol:'👁️', moves:BOSS_MOVES,
-    phaseFor:battle=>battle.boss.hp<=130?2:1,
-    pickMove:battle=>{
-      const pool=battle.phase===1?[0,0,1,2,2,4]:[0,1,1,2,3,3,4,5];
-      return BOSS_MOVES[pool[battle.randint(0,pool.length-1)]];
-    }
+  const trainingAttack:CardDefinition={id:'training-strike',name:'모의 공격',type:'ATTACK',power:7,
+    description:'카드와 합 판정 또는 피격 반응을 시험할 수 있는 공격입니다.',effects:[]};
+  const trainingGuard:CardDefinition={id:'training-guard',name:'모의 방어',type:'GUARD',power:5,
+    description:'위력만큼 방어막을 얻습니다.',effects:[]};
+  const TRAINING_ENCOUNTER:BossEncounter={
+    name:'훈련 표적',maxHp:300,speed:[2,4],symbol:'◎',
+    moves:[trainingAttack,trainingGuard],
+    planMoves:(_battle,count)=>Array.from({length:count},(_,index)=>index%2===0?trainingAttack:trainingGuard)
   };
   const MAX_ACTION_SLOTS=6;
   function partySizeError(size:number,limit:number):string {
@@ -82,7 +72,7 @@ declare const require: (path:string)=>any;
 
     constructor(rng:()=>number=Math.random, options: {partyIds?:string[];maxPartySize?:number;encounter?:BossEncounter}={}) {
       this.rng=rng;
-      this.encounter=options.encounter??PRACTICE_ENCOUNTER;
+      this.encounter=options.encounter??TRAINING_ENCOUNTER;
       this.maxPartySize=options.maxPartySize??6;
       this.partyIds=options.partyIds??HEROES.slice(0,this.maxPartySize).map(hero=>hero.id);
       this.reset();
@@ -340,6 +330,21 @@ declare const require: (path:string)=>any;
       else if(!this.allies.some(a=>a.hp>0)){this.status='LOST';this.note('☠ 레이드 실패! 모든 아군이 쓰러졌습니다.');}
       return {ok:true};
     }
+    drawTrainingCard(cardId:string):{ok:boolean;reason?:string} {
+      if(this.encounter!==TRAINING_ENCOUNTER||this.allies.length!==1||this.status!=='PLANNING'||this.pendingDiscards.length){
+        return {ok:false,reason:'훈련의 행동 지정 단계에서만 카드를 선택할 수 있습니다.'};
+      }
+      const [hero]=this.allies;
+      if(hero.hand.some(card=>card.id===cardId))return {ok:false,reason:'이미 손패에 있는 카드입니다.'};
+      if(hero.hand.length>=7)return {ok:false,reason:'손패가 가득 찼습니다. 카드를 사용한 뒤 다시 선택해 주세요.'};
+      const pile=[hero.deck,hero.discard].find(cards=>cards.some(card=>card.id===cardId));
+      if(!pile)return {ok:false,reason:'현재 덱과 버림 더미에 그 카드가 없습니다.'};
+      const index=pile.findIndex(card=>card.id===cardId);
+      const [card]=pile.splice(index,1);
+      hero.hand.push(card);
+      heroRules.get(hero.id)?.onDeal?.(this,hero,card);
+      return {ok:true};
+    }
     // Only physical card copies in hand may be assigned to a slot.
     discardHandOverflow(unit:Combatant) {
       if(!unit.hand)return 0;
@@ -382,12 +387,18 @@ declare const require: (path:string)=>any;
       const bossSlots=this.prepareAlliedSlots(living);
       const taunter=this.getUnit(this.boss.keywords.TAUNT?.sourceId);
       const forcedTarget=taunter?.hp>0?taunter:null;
+      const targetSlots:AlliedActionSlot[]=(forcedTarget?[forcedTarget]:living).flatMap(unit=>unit.slots);
       const planned=this.encounter.planMoves?.(this,bossSlots);
       this.boss.intents=Array.from({length:bossSlots},(_,i)=>{
         const move=planned?.[i]??this.encounter.pickMove?.(this,i)??this.encounter.moves[this.randint(0,this.encounter.moves.length-1)];
         const m=copy(move);
-        const target=m.type==='GUARD'?'boss':(forcedTarget??living[this.randint(0,living.length-1)])?.id??'boss';
-        return {id:`boss-t${this.turn}-s${i}`,ownerId:'boss',speed:this.speedFor(this.boss),card:m,targetId:target};
+        const isAttack=m.type==='ATTACK'||m.type==='MULTI_ATTACK';
+        const targetSlot=isAttack
+          ?targetSlots[forcedTarget&&targetSlots.length===1?0:this.randint(0,targetSlots.length-1)]
+          :undefined;
+        const targetId=isAttack?targetSlot?.ownerId
+          :m.type==='GUARD'?'boss':(forcedTarget??living[this.randint(0,living.length-1)])?.id;
+        return {id:`boss-t${this.turn}-s${i}`,ownerId:'boss',speed:this.speedFor(this.boss),card:m,targetId,targetSlotId:targetSlot?.id};
       });
     }
     private prepareAlliedSlots(living:Combatant[]):number {
@@ -429,6 +440,13 @@ declare const require: (path:string)=>any;
       }
       return total;
     }
+    intentTargetSlot(intent:BossIntent):AlliedActionSlot|undefined {
+      if(!intent.targetSlotId)return;
+      return this.allies.flatMap(unit=>unit.slots).find(slot=>slot.id===intent.targetSlotId);
+    }
+    intentTarget(intent:BossIntent):Combatant|undefined {
+      return this.getUnit(intent.targetSlotId?this.intentTargetSlot(intent)?.ownerId:intent.targetId);
+    }
     cardForSlot(slot){let hero=this.getUnit(slot.ownerId);return hero?.hand.find(c=>c.uid===slot.cardUid)||null;}
     assignCard(slotId,cardUid){
       if(this.status!=='PLANNING')return {ok:false,reason:'현재는 행동 배치 단계가 아닙니다.'};
@@ -458,7 +476,8 @@ declare const require: (path:string)=>any;
       if(!intent||!['ATTACK','MULTI_ATTACK'].includes(intent.card.type))return {ok:false,reason:'공격 행동 슬롯만 직접 대응할 수 있습니다.'};
       const existing=this.allies.flatMap(u=>u.slots).find(s=>s.id!==slotId&&s.targetIntentId===intentId&&s.cardUid);
       if(existing)return {ok:false,reason:'이 보스 행동에는 이미 다른 아군이 대응하고 있습니다.'};
-      if(intent.targetId!==slot.ownerId&&slot.speed<=intent.speed){return {ok:false,reason:'가로채기 실패: 아군 슬롯 속도가 보스 속도보다 높아야 합니다.'};}
+      const directResponse=intent.targetSlotId===undefined?intent.targetId===slot.ownerId:intent.targetSlotId===slot.id;
+      if(!directResponse&&slot.speed<=intent.speed){return {ok:false,reason:'가로채기 실패: 아군 슬롯 속도가 보스 속도보다 높아야 합니다.'};}
       slot.targetIntentId=intentId;
       return {ok:true};
     }
@@ -890,7 +909,7 @@ declare const require: (path:string)=>any;
     }
     resolveBoss(intent){
       const boss=this.boss;if(boss.hp<=0)return;
-      const target=this.getUnit(intent.targetId),c=intent.card;
+      const target=this.intentTarget(intent),c=intent.card;
       this.note(`▸ SPD ${intent.speed}: 보스 [${c.name}]`);
       this.activate(c,boss,target);
       if(c.type==='ATTACK'||c.type==='MULTI_ATTACK'){
@@ -1019,7 +1038,7 @@ declare const require: (path:string)=>any;
     });
     return errors;
   }
-  const api={RaidBattle,HEROES,PASSIVES,BOSS_MOVES,K,T,PLAYER_KEYWORDS,CAST_TRIGGERS:playables.triggers,actionSlotCounts,partySizeError,passiveList,validateCard,boundedKeyword,sortSlotsBySpeed};
+  const api={RaidBattle,HEROES,PASSIVES,TRAINING_ENCOUNTER,K,T,PLAYER_KEYWORDS,CAST_TRIGGERS:playables.triggers,actionSlotCounts,partySizeError,passiveList,validateCard,boundedKeyword,sortSlotsBySpeed};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.RaidEngine=api;
 })(typeof window!=='undefined'?window:globalThis);

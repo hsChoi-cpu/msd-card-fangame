@@ -1,9 +1,9 @@
 import { keywordCatalog, keywordMatches } from './keywords';
-import { bundledIdleSprites, deleteIdleSprite, idleSpriteFormats, readIdleSprite, validateIdleSprite, writeIdleSprite } from './idle-sprites';
+import { bundledIdleSprites } from './idle-sprites';
 
 (() => {
   'use strict';
-  const { RaidBattle, HEROES, PASSIVES, K, T, PLAYER_KEYWORDS, CAST_TRIGGERS, actionSlotCounts, partySizeError, passiveList, sortSlotsBySpeed } = (window as any).RaidEngine;
+  const { RaidBattle, TRAINING_ENCOUNTER, HEROES, PASSIVES, K, T, PLAYER_KEYWORDS, CAST_TRIGGERS, actionSlotCounts, partySizeError, passiveList, sortSlotsBySpeed } = (window as any).RaidEngine;
   let partyIds: string[] = (HEROES as PlayableHero[]).map(hero=>hero.id);
   let game: any = null;
   let selectedSlotId: string | null = null;
@@ -20,6 +20,7 @@ import { bundledIdleSprites, deleteIdleSprite, idleSpriteFormats, readIdleSprite
     ?raidProgress.announcedClears===raidProgress.regularClears?'OBLIVION':'CALAMITY'
     :raidProgress.regularClears%2===1?'CALAMITY':'OMEN';
   let raidRoute:{index:number;difficulty:RaidDifficulty}|null=null;
+  let trainingHeroId:string|null=null;
   let handledVictory=false;
   let revealTimer:ReturnType<typeof setTimeout>|undefined;
   let audioContext:AudioContext|undefined;
@@ -78,6 +79,36 @@ import { bundledIdleSprites, deleteIdleSprite, idleSpriteFormats, readIdleSprite
   function specialMana(cost:number):string {
     return `<div class="card-mana special-card-mana" title="소모 마력" aria-label="소모 마력 ${cost}">${cost}</div>`;
   }
+  const skillScrollFrames=new Map<HTMLElement,number>();
+  function stopSkillScroll(panel:HTMLElement):void {
+    const frame=skillScrollFrames.get(panel);
+    if(frame!==undefined)cancelAnimationFrame(frame);
+    skillScrollFrames.delete(panel);
+  }
+  function scrollSkillEffects(panel:HTMLElement):void {
+    stopSkillScroll(panel);
+    const effects=panel.querySelector<HTMLElement>('.skill-info-effects');
+    if(!effects)return;
+    let started:number|undefined;
+    let bottomSince:number|undefined;
+    const step=(now:number)=>{
+      const limit=effects.scrollHeight-effects.clientHeight;
+      if(!panel.classList.contains('visible')||limit<=0){skillScrollFrames.delete(panel);return;}
+      started??=now;
+      const distance=Math.round(Math.max(0,now-started-1600)*.018);
+      effects.scrollTop=Math.min(limit,distance);
+      if(distance>=limit){
+        bottomSince??=now;
+        if(now-bottomSince>=2500){
+          started=now;
+          bottomSince=undefined;
+          effects.scrollTop=0;
+        }
+      }
+      skillScrollFrames.set(panel,requestAnimationFrame(step));
+    };
+    skillScrollFrames.set(panel,requestAnimationFrame(step));
+  }
   function showSlotInfo(target:HTMLElement):void {
     if(!game || screen!=='battle')return;
     const allyId=target.dataset.slot;
@@ -98,14 +129,16 @@ import { bundledIdleSprites, deleteIdleSprite, idleSpriteFormats, readIdleSprite
       const cost=allyId&&!special?`<span>마력 ${game.manaCost(owner,card)}</span>`:'';
       const type=`${esc(T[card.type]||card.type)}${card.type==='MULTI_ATTACK'?` · ${Number(card.hitCount)||1}타`:''}`;
       const link=slot?.targetIntentId?' · 합 연결됨':'';
-      const targetName=intent&&['ATTACK','MULTI_ATTACK'].includes(card.type)?game.getUnit(intent.targetId)?.name:null;
-      panel.innerHTML=`${special?specialMana(game.manaCost(owner,card)):''}<div class="skill-info-label">${allyId?'아군 카드':'보스 카드'} · ${esc(owner.name)}${link}</div><strong>${card.enhanced?'강화 ':''}${esc(card.name)}</strong><div class="skill-info-stats"><span>${type}</span>${special?'':`<span>위력 ${value}</span>`}<span>속도 ${speed}</span>${cost}</div>${effectDescription(liveCardDescription(card))}${targetName?`<div class="skill-info-target">공격 대상: ${esc(targetName)}</div>`:''}`;
+      const targetName=intent&&['ATTACK','MULTI_ATTACK'].includes(card.type)?game.intentTarget(intent)?.name:null;
+      panel.innerHTML=`${special?specialMana(game.manaCost(owner,card)):''}<div class="skill-info-label">${allyId?'아군 카드':'보스 카드'} · ${esc(owner.name)}${link}</div><strong>${card.enhanced?'강화 ':''}${esc(card.name)}</strong><div class="skill-info-stats"><span>${type}</span>${special?'':`<span>위력 ${value}</span>`}<span>속도 ${speed}</span>${cost}</div><div class="skill-info-effects">${effectDescription(liveCardDescription(card))}</div>${targetName?`<div class="skill-info-target">공격 대상: ${esc(targetName)}</div>`:''}`;
     }
     panel.classList.add('visible');panel.setAttribute('aria-hidden','false');
+    scrollSkillEffects(panel);
   }
   function hideSlotInfo(side:'ally'|'enemy'):void {
     const panel=$(side==='ally'?'allySkillInfo':'enemySkillInfo');
     panel.classList.remove('visible');panel.setAttribute('aria-hidden','true');
+    stopSkillScroll(panel);
   }
   function renderBattleConnections():void {
     const arena=$('battleArena');
@@ -140,30 +173,30 @@ import { bundledIdleSprites, deleteIdleSprite, idleSpriteFormats, readIdleSprite
     const paths:string[]=[];
     if(game.status==='PLANNING'&&game.boss.hp>0){
       const intentSlots=Array.from(arena.querySelectorAll<HTMLElement>('[data-intent]'));
-      const sprites=new Map([...Array.from(arena.querySelectorAll<HTMLElement>('.unit-sprite[data-unit]'))].map(node=>[node.dataset.unit,node]));
-      const intents=game.boss.intents as {id:string;targetId?:string}[];
+      const allySlots=new Map(Array.from(arena.querySelectorAll<HTMLElement>('[data-slot]')).map(node=>[node.dataset.slot,node]));
+      const intents=game.boss.intents as BossIntent[];
       const hovered=intentSlots.find(node=>node===hoveredIntent);
       const pathsByTarget=new Map<string,HTMLElement[]>();
       for(const from of intentSlots){
         const intent=intents.find(entry=>entry.id===from.dataset.intent);
-        const id=intent?.targetId;
-        if(!id||linkedIntents.has(intent.id)||!sprites.has(id)||!(game.getUnit(id)?.hp>0))continue;
+        const id=intent?.targetSlotId;
+        if(!id||linkedIntents.has(intent.id)||!allySlots.has(id)||!(game.intentTarget(intent)?.hp>0))continue;
         const group=pathsByTarget.get(id)??[];
         group.push(from);
         pathsByTarget.set(id,group);
       }
       for(const [id,group] of pathsByTarget){
-        const b=sprites.get(id)!.getBoundingClientRect();
+        const b=allySlots.get(id)!.getBoundingClientRect();
         group.forEach((from,i)=>{
           const a=from.getBoundingClientRect();
           const startX=a.left+a.width/2-bounds.left;
           const startY=a.bottom-bounds.top;
           const endX=b.left+b.width*(.30+.4*(i+1)/(group.length+1))-bounds.left;
-          const endY=b.top+Math.min(b.height*.30,20)-bounds.top;
+          const endY=b.bottom+1-bounds.top;
           const bend=Math.min(100,Math.abs(endX-startX)*.32)+(i+1)*5;
           const approach=Math.min(32,Math.abs(endY-startY)*.4+8);
           const direction=endX<startX?-1:1;
-          const d=`M ${startX} ${startY} C ${startX+direction*bend} ${startY+approach}, ${endX-direction*bend*.55} ${endY-approach}, ${endX} ${endY}`;
+          const d=`M ${startX} ${startY} C ${startX+direction*bend} ${startY+approach}, ${endX-direction*bend*.55} ${endY+approach+8+i*7}, ${endX} ${endY}`;
           const emphasis=hovered?(from===hovered?'highlight':'dimmed'):'';
           const path=`<path d="${d}" class="intent-arrow ${emphasis}" data-arrow-intent="${esc(from.dataset.intent)}" data-arrow-target="${esc(id)}" marker-end="url(#intentArrowHead)"/>`;
           if(emphasis==='highlight')paths.push(path);
@@ -196,12 +229,9 @@ import { bundledIdleSprites, deleteIdleSprite, idleSpriteFormats, readIdleSprite
     const value=path.trim();
     return value && !value.startsWith('/') && !value.includes('..') && /^[\w\u3131-\uD7A3/ .-]+$/.test(value) ? value : '';
   }
-  function idleSpritePath(key:string,entry?:{sprite?:string;portrait?:string}):string {
-    return idleSpriteUrls.get(key)||unitImage(bundledIdleSprites[key])||unitImage(entry?.sprite)||unitImage(entry?.portrait);
-  }
   function spriteMarkup(unit:Combatant):string {
-    const key=unit.id==='boss' ? (raidRoute ? `raid-${raidRoute.index+1}` : 'practice-boss') : unit.id;
-    const path=idleSpritePath(key,unit);
+    const key=unit.id==='boss' ? (!trainingHeroId&&raidRoute ? `raid-${raidRoute.index+1}` : '') : unit.id;
+    const path=unitImage(bundledIdleSprites[key])||unitImage(unit.sprite)||unitImage(unit.portrait);
     return path
       ? `<img class="unit-sprite-image" src="${esc(path)}" alt="" draggable="false"/>`
       : `<span class="hero-body-symbol" aria-hidden="true">${esc(unit.symbol||'◈')}</span><strong>${esc(unit.name)}</strong>`;
@@ -622,14 +652,19 @@ import { bundledIdleSprites, deleteIdleSprite, idleSpriteFormats, readIdleSprite
     }
     if(next==='home'&&raidMusic().getAttribute('src'))raidMusic().pause();
     if(next!=='battle'&&unitDialog.open)unitDialog.close();
+    if(screen==='battle'&&next!=='battle'){
+      hideSlotInfo('ally');hideSlotInfo('enemy');
+      trainingHeroId=null;
+    }
     if(next!=='battle'){pendingSpecial=null;$('specialTargetPanel').classList.add('hidden');$('discardChoicePanel').classList.add('hidden');}
     screen=next;
     document.body.classList.toggle('battle-active',next==='battle');
     for(const [type,id] of [['home','homeScreen'],['collection','collectionScreen'],['raid','raidScreen'],['formation','formationScreen'],['battle','battleScreen']])$(id).classList.toggle('hidden',type!==next);
     $('turnBadge').classList.toggle('hidden',next!=='battle');$('backToParty').classList.toggle('hidden',next!=='battle');$('toHome').classList.toggle('hidden',next==='home');
+    $('backToParty').textContent=trainingHeroId?'← 마법 소녀':'← 편성 화면';
     if(next==='formation'){
       const encounter=raidRoute&&raidBosses[raidRoute.index]?.encounters[raidRoute.difficulty];
-      $('formationRaid').textContent=encounter&&raidRoute?`${encounter.name} · ${raidRoute.difficulty}`:'연습 전투 · 심연의 군주';
+      $('formationRaid').textContent=encounter&&raidRoute?`${encounter.name} · ${raidRoute.difficulty}`:'';
       renderFormation();
     }else if(next==='collection')renderCollection();
     else if(next==='battle')renderBattle();
@@ -641,7 +676,7 @@ import { bundledIdleSprites, deleteIdleSprite, idleSpriteFormats, readIdleSprite
   }
   function beginBattle(){
     const encounter=raidRoute ? raidBosses[raidRoute.index]?.encounters[raidRoute.difficulty] : undefined;
-    if(raidRoute&&(!encounter||!campaign.isUnlocked(raidProgress,raidRoute.index,raidRoute.difficulty))){
+    if(!raidRoute||!encounter||!campaign.isUnlocked(raidProgress,raidRoute.index,raidRoute.difficulty)){
       showScreen('raid');
       return;
     }
@@ -651,21 +686,28 @@ import { bundledIdleSprites, deleteIdleSprite, idleSpriteFormats, readIdleSprite
       toast(partyError);
       return;
     }
-    game=new RaidBattle(Math.random,{partyIds:[...partyIds],maxPartySize:limit,encounter});
+    startBattle(partyIds,limit,encounter);
+  }
+  function startBattle(ids:string[],limit:number,encounter:BossEncounter){
+    pendingSpecial=null;
+    $('specialTargetPanel').classList.add('hidden');
+    game=new RaidBattle(Math.random,{partyIds:[...ids],maxPartySize:limit,encounter});
     handledVictory=false;
     selectedSlotId=game.allies[0]?.slots[0]?.id||null;
     showScreen('battle');
   }
   function renderBattle(){
     if(!game)return;
-    if(game.status==='WON'&&!handledVictory){
+    if(!trainingHeroId&&game.status==='WON'&&!handledVictory){
       handledVictory=true;
       if(raidRoute){
         raidProgress=campaign.recordClear(raidProgress,raidRoute.index,raidRoute.difficulty);
         saveRaidProgress();
       }
     }
-    $('returnToRaid').classList.toggle('hidden',game.status!=='WON'&&game.status!=='LOST');
+    $('returnToRaid').classList.toggle('hidden',!!trainingHeroId||(game.status!=='WON'&&game.status!=='LOST'));
+    $('chooseTrainingCard').classList.toggle('hidden',!trainingHeroId||game.status!=='PLANNING');
+    $('enemyHeading').textContent=trainingHeroId?'훈련 표적':'RAID BOSS';
     const planning=game.status==='PLANNING';
     const selected=selectedSlot();
     $('turnBadge').textContent=`TURN ${game.turn}`;
@@ -701,7 +743,11 @@ import { bundledIdleSprites, deleteIdleSprite, idleSpriteFormats, readIdleSprite
       return `<button class="hand-card ${used?'assigned':''} card-type-${c.type.toLowerCase()}" data-card="${esc(c.uid)}" ${c.cast?`title="${esc(liveCardDescription(c))}"`: ''} style="--fan-angle:${(offset*4).toFixed(2)}deg;--fan-drop:${(offset*offset*10).toFixed(2)}px" ${!planning||hero.hp<=0?'disabled':''} aria-label="${esc(c.name)}, ${special?'':`위력 ${power}, `}마력 ${cost}"><div class="card-title">${esc(c.name)}</div>${special ? specialMana(cost) : `<div class="card-power" title="최종 카드 위력">${power}</div><div class="card-mana" title="소모 마력">${cost}</div>`}<div class="card-type-label">${glyph[c.type]} ${esc(T[c.type]||c.type)}${c.type==='MULTI_ATTACK'?` · ${c.hitCount}타`:''}</div><div class="card-effect-text">${effectDescription(liveCardDescription(c))}</div><div class="card-assignment">${used?'장착됨 · 다른 슬롯으로 이동 가능':c.type==='SPECIAL'?'클릭하면 즉시 사용':'클릭하여 장착'}</div></button>`;
     }).join(''):'<p class="muted">현재 손패가 없습니다.</p>';
     $('battleStage').textContent=planning?'행동 지정 단계':game.status==='REVIEW'?'턴 전투 결과':game.status==='WON'?'레이드 성공!':'레이드 실패';
-    $('stageHelp').textContent=planning?'① 아군 슬롯 선택 → ② 일반 카드 장착 또는 특수 카드 즉시 발동 → ③ 적 슬롯으로 드래그해 합 연결':game.status==='REVIEW'?'전투 기록을 확인하고 다음 턴을 진행하세요.':'편성 화면에서 새 전투를 시작할 수 있습니다.';
+    if(trainingHeroId){
+      const stage=planning?'행동 지정 단계':game.status==='REVIEW'?'턴 결과':'훈련 종료';
+      $('battleStage').textContent=`훈련 · ${hero.name} · ${stage}`;
+    }
+    $('stageHelp').textContent=planning?'① 아군 슬롯 선택 → ② 일반 카드 장착 또는 특수 카드 즉시 발동 → ③ 적 슬롯으로 드래그해 합 연결':game.status==='REVIEW'?'전투 기록을 확인하고 다음 턴을 진행하세요.':trainingHeroId?'다시 시작하거나 마법 소녀 화면으로 돌아갈 수 있습니다.':'편성 화면에서 새 전투를 시작할 수 있습니다.';
     $('execute').classList.toggle('hidden',!planning);$('execute').disabled=!!game.pendingDiscards?.length;$('nextTurn').classList.toggle('hidden',game.status!=='REVIEW');$('nextTurn').disabled=!!game.pendingDiscards?.length;
     $('clearSlot').disabled=!planning||!selected?.cardUid;
     $('targetBody').classList.toggle('hidden',!planning);
@@ -821,15 +867,14 @@ import { bundledIdleSprites, deleteIdleSprite, idleSpriteFormats, readIdleSprite
   const arenaEl=$('battleArena');
   arenaEl.addEventListener('pointerover',ev=>{
     const card=(ev.target as HTMLElement).closest<HTMLElement>('[data-slot],[data-intent]');
-    if(card)showSlotInfo(card);
-    if(card?.dataset.intent){hoveredIntent=card;scheduleBattleConnections();}
+    if(!card||card.contains(ev.relatedTarget as Node))return;
+    showSlotInfo(card);
+    if(card.dataset.intent){hoveredIntent=card;scheduleBattleConnections();}
   });
   arenaEl.addEventListener('pointerout',ev=>{
     const card=(ev.target as HTMLElement).closest<HTMLElement>('[data-slot],[data-intent]');
     if(!card || card.contains(ev.relatedTarget as Node))return;
     if(hoveredIntent===card){hoveredIntent=null;scheduleBattleConnections();}
-    const other=(ev.relatedTarget as HTMLElement|null)?.closest?.('[data-slot],[data-intent]');
-    if(other && arenaEl.contains(other))return;
     hideSlotInfo(card.hasAttribute('data-slot')?'ally':'enemy');
   });
   arenaEl.addEventListener('focusin',ev=>{
@@ -867,17 +912,18 @@ import { bundledIdleSprites, deleteIdleSprite, idleSpriteFormats, readIdleSprite
     dragSlotId=null;connectToIntent(slotId,intent.dataset.intent!);
   });
   document.addEventListener('dragend',()=>{dragSlotId=null;document.querySelectorAll('.drag-over,.dragging').forEach(el=>el.classList.remove('drag-over','dragging'));});
-  window.addEventListener('resize',scheduleBattleConnections);
+  window.addEventListener('resize',()=>{
+    scheduleBattleConnections();
+    for(const panel of [$('allySkillInfo'),$('enemySkillInfo')]){
+      if(panel.classList.contains('visible'))scrollSkillEffects(panel);
+    }
+  });
   window.addEventListener('scroll',scheduleBattleConnections,{passive:true});
   if(typeof ResizeObserver!=='undefined'){new ResizeObserver(scheduleBattleConnections).observe($('battleArena'));}
   $('openCollection').addEventListener('click',()=>showScreen('collection'));
   $('openFormation').addEventListener('click',()=>showScreen('raid'));
   $('formationToRaid').addEventListener('click',()=>showScreen('raid'));
   $('returnToRaid').addEventListener('click',()=>showScreen('raid'));
-  $('practiceRaid').addEventListener('click',()=>{
-    raidRoute=null;
-    showScreen('formation');
-  });
   $('chooseRaid').addEventListener('click',()=>{
     if(!campaign.isUnlocked(visibleRaidProgress(),bossIndex,difficulty)||
       !raidBosses[bossIndex]?.encounters[difficulty])return;
@@ -902,80 +948,7 @@ import { bundledIdleSprites, deleteIdleSprite, idleSpriteFormats, readIdleSprite
   });
   $('collectionBack').addEventListener('click',()=>showScreen('home'));
   $('toHome').addEventListener('click',()=>showScreen('home'));
-  const idleSpriteUrls=new Map<string,string>();
-  const practiceSpriteEntry={id:'practice-boss',name:'심연의 군주'};
-  const idleEntries: {id:string;name:string;portrait?:string;sprite?:string}[]=[
-    ...originalHeroes,
-    ...raidBosses.flatMap((entry,index)=>entry?[{id:`raid-${index+1}`,name:entry.name,portrait:entry.portrait,sprite:entry.encounters.OMEN?.sprite}]:[]),
-    practiceSpriteEntry
-  ];
-  const idleCharacter=$('idleCharacter') as HTMLSelectElement;
-  const idleImage=$('idleImage') as HTMLInputElement;
-  function setIdleSpriteUrl(key:string, image?:Blob):void {
-    const next=image?URL.createObjectURL(image):undefined;
-    const previous=idleSpriteUrls.get(key);
-    if(previous)URL.revokeObjectURL(previous);
-    if(next)idleSpriteUrls.set(key,next);
-    else idleSpriteUrls.delete(key);
-  }
-  function refreshBattleSprites():void {
-    if(screen!=='battle'||!game)return;
-    $('battleArena').querySelectorAll<HTMLElement>('.unit-sprite[data-unit]').forEach(sprite=>{
-      sprite.innerHTML=spriteMarkup(game.getUnit(sprite.dataset.unit));
-    });
-    if(inspectedUnit)$('unitFocusSprite').innerHTML=spriteMarkup(inspectedUnit);
-    scheduleBattleConnections();
-  }
-  function renderIdleSettings():void {
-    const key=idleCharacter.value;
-    const entry=idleEntries.find(item=>item.id===key);
-    const path=idleSpritePath(key,entry);
-    $('idlePreview').innerHTML=path?`<img src="${esc(path)}" alt="${esc(entry?.name)} 대기 스프라이트"/>`:'<span class="muted">기본 전투 표시</span>';
-    $('idleReset').disabled=!idleSpriteUrls.has(key);
-  }
-  idleCharacter.innerHTML=idleEntries.map(entry=>`<option value="${esc(entry.id)}">${esc(entry.name)}</option>`).join('');
-  idleImage.accept=idleSpriteFormats;
-  const idleReady=typeof indexedDB!=='undefined'
-    ?Promise.all(idleEntries.map(async ({id})=>[id,await readIdleSprite(id)] as const)).then(entries=>{
-      for(const [id,image] of entries)if(image)setIdleSpriteUrl(id,image);
-      renderIdleSettings();
-      if(idleSpriteUrls.size)refreshBattleSprites();
-      return true;
-    }).catch(()=>false):Promise.resolve(false);
-  async function editIdleSprite(file?:File):Promise<void> {
-    const key=idleCharacter.value;
-    idleCharacter.disabled=idleImage.disabled=$('idleReset').disabled=true;
-    const status=$('idleStatus');
-    status.textContent=file?'이미지를 확인하는 중입니다.':'기본 이미지를 복원하는 중입니다.';
-    try {
-      if(!(await idleReady))throw new Error('이 브라우저에서 이미지 저장소를 열 수 없습니다.');
-      if(file){
-        await validateIdleSprite(file);
-        await writeIdleSprite(key,file);
-      }else{
-        await deleteIdleSprite(key);
-      }
-      setIdleSpriteUrl(key,file);
-      refreshBattleSprites();
-      status.textContent=file?'대기 스프라이트를 등록했습니다.':'기본 이미지로 복원했습니다.';
-    }catch(error){
-      status.textContent=error instanceof Error&&error.name==='Error'?error.message:'이미지를 저장할 수 없습니다. 브라우저 저장 공간을 확인해 주세요.';
-    }finally{
-      idleImage.value='';
-      idleCharacter.disabled=idleImage.disabled=false;
-      renderIdleSettings();
-    }
-  }
-  idleCharacter.addEventListener('change',()=>{$('idleStatus').textContent='';renderIdleSettings();});
-  idleImage.addEventListener('change',()=>{
-    const file=idleImage.files?.[0];
-    if(file)void editIdleSprite(file);
-  });
-  $('idleReset').addEventListener('click',()=>void editIdleSprite());
-  $('homeSettings').addEventListener('click',()=>{
-    renderIdleSettings();
-    $('settingsPanel').classList.remove('hidden');
-  });
+  $('homeSettings').addEventListener('click',()=>$('settingsPanel').classList.remove('hidden'));
   $('closeSettings').addEventListener('click',()=>$('settingsPanel').classList.add('hidden'));
   $('animationsToggle').addEventListener('change',ev=>document.documentElement.classList.toggle('reduced-motion',!(ev.target as HTMLInputElement).checked));
   $('closeCharacterDetail').addEventListener('click',()=>$('characterDetailPanel').classList.add('hidden'));
@@ -986,8 +959,58 @@ import { bundledIdleSprites, deleteIdleSprite, idleSpriteFormats, readIdleSprite
   for(const id of ['characterSearch','ownershipFilter','keywordFilter'])$(id).addEventListener('input',renderCollection);
   $('clearFilters').addEventListener('click',()=>{($('characterSearch') as HTMLInputElement).value='';($('ownershipFilter') as HTMLSelectElement).value='all';($('keywordFilter') as HTMLSelectElement).value='all';renderCollection();});
   $('applyParty').addEventListener('click',beginBattle);
-  $('backToParty').addEventListener('click',()=>showScreen('formation'));
-  $('reset').addEventListener('click',()=>{if(confirm('현재 전투를 초기화하고 같은 편성으로 다시 시작할까요?'))beginBattle();});
+  $('backToParty').addEventListener('click',()=>showScreen(trainingHeroId?'collection':'formation'));
+  const restartDialog=$('restartDialog') as unknown as HTMLDialogElement;
+  $('reset').addEventListener('click',()=>{
+    if(screen!=='battle'||!game||restartDialog.open)return;
+    $('restartMessage').textContent=trainingHeroId?'현재 훈련을 초기화하고 같은 캐릭터로 시작합니다.':'현재 전투를 초기화하고 같은 편성으로 시작합니다.';
+    restartDialog.showModal();
+  });
+  $('cancelRestart').addEventListener('click',()=>restartDialog.close());
+  $('confirmRestart').addEventListener('click',()=>{
+    if(!restartDialog.open)return;
+    restartDialog.close();
+    if(trainingHeroId)startBattle([trainingHeroId],1,TRAINING_ENCOUNTER);
+    else beginBattle();
+  });
+
+  const trainingDialog=$('trainingDialog') as unknown as HTMLDialogElement;
+  const trainingCardDialog=$('trainingCardDialog') as unknown as HTMLDialogElement;
+  $('openTraining').addEventListener('click',()=>{
+    $('trainingRoster').innerHTML=originalHeroes.filter(hero=>hero.deck?.length).map(hero=>
+      `<button type="button" class="ghost" data-training-hero="${esc(hero.id)}">${esc(hero.name)}</button>`).join('');
+    trainingDialog.showModal();
+  });
+  $('cancelTraining').addEventListener('click',()=>trainingDialog.close());
+  $('trainingRoster').addEventListener('click',ev=>{
+    const button=(ev.target as HTMLElement).closest<HTMLButtonElement>('[data-training-hero]');
+    const hero=originalHeroes.find(hero=>hero.id===button?.dataset.trainingHero);
+    if(!trainingDialog.open||!hero?.deck.length)return;
+    trainingDialog.close();
+    trainingHeroId=hero.id;
+    startBattle([hero.id],1,TRAINING_ENCOUNTER);
+  });
+  $('chooseTrainingCard').addEventListener('click',()=>{
+    if(!trainingHeroId||game.status!=='PLANNING'||game.pendingDiscards.length)return;
+    const [hero]=game.allies;
+    const deck=originalHeroes.find(unit=>unit.id===trainingHeroId)!.deck;
+    const cards=new Map(deck.map(card=>[card.id,card]));
+    $('trainingCardList').innerHTML=[...cards.values()].map(card=>{
+      const inHand=hero.hand.some((item:CardDefinition)=>item.id===card.id);
+      return `<button type="button" class="ghost" data-training-card="${esc(card.id)}" ${inHand?'disabled':''}>${esc(card.name)}${inHand?' · 손패에 있음':''}</button>`;
+    }).join('');
+    $('trainingCardStatus').textContent='카드를 선택해 손패로 가져옵니다.';
+    trainingCardDialog.showModal();
+  });
+  $('cancelTrainingCard').addEventListener('click',()=>trainingCardDialog.close());
+  $('trainingCardList').addEventListener('click',ev=>{
+    const button=(ev.target as HTMLElement).closest<HTMLButtonElement>('[data-training-card]');
+    if(!trainingCardDialog.open||!button)return;
+    const result=game.drawTrainingCard(button.dataset.trainingCard);
+    if(!result.ok){$('trainingCardStatus').textContent=result.reason;return;}
+    trainingCardDialog.close();
+    renderBattle();
+  });
   $('clearSlot').addEventListener('click',()=>{if(selectedSlotId){game.unassign(selectedSlotId);renderBattle();}});
   $('targetBody').addEventListener('click',()=>{if(selectedSlotId){game.unlink(selectedSlotId);renderBattle();toast('합 연결을 해제했습니다.');}});
   $('execute').addEventListener('click',()=>{game.resolveTurn();selectedSlotId=null;renderBattle();});

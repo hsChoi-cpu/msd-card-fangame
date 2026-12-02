@@ -69,5 +69,5 @@ assert.deepEqual(battle.boss.intents.map(intent=>intent.card.id),['fixture-b','f
 assert.equal(battle.kw(battle.boss,'TEST_HUNGER'),2);
 battle.reset();
 assert.deepEqual(battle.boss.intents.map(intent=>intent.card.id),['fixture-a']);
-assert.equal(new RaidBattle(()=>0).boss.maxHp,260);
+assert.equal(new RaidBattle(()=>0).boss.name,'훈련 표적');
 console.log('PASS raid progression, save normalization, and encounter integration');

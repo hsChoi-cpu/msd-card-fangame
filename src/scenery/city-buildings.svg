@@ -1,18 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 660" preserveAspectRatio="none">
   <defs>
     <pattern id="glass" width="38" height="29" patternUnits="userSpaceOnUse">
-      <path fill="#546378" d="M1 2h33v23H1z"/><path fill="#283b50" d="M3 4h29v19H3z"/><path stroke="#84939a" opacity=".24" d="M4 6h26m-15 0v16"/>
+      <path fill="#546378" d="M1 2h33v23H1z"/><path fill="#5c829e" d="M3 4h29v19H3z"/><path stroke="#84939a" opacity=".24" d="M4 6h26m-15 0v16"/>
     </pattern>
     <pattern id="office" width="44" height="27" patternUnits="userSpaceOnUse">
-      <path fill="#29354a" d="M3 3h37v20H3z"/><path fill="#797477" opacity=".54" d="M6 6h13v14H6zm16 0h15v14H22z"/>
+      <path fill="#536b80" d="M3 3h37v20H3z"/><path fill="#797477" opacity=".54" d="M6 6h13v14H6zm16 0h15v14H22z"/>
     </pattern>
     <pattern id="tiles" width="31" height="9" patternUnits="userSpaceOnUse"><path fill="none" stroke="#7c7d86" stroke-opacity=".25" d="M0 8h31M10 0v9"/></pattern>
-    <linearGradient id="shop" x2="0" y2="1"><stop stop-color="#514d53"/><stop offset="1" stop-color="#2e3039"/></linearGradient>
-    <linearGradient id="window" x2="0" y2="1"><stop stop-color="#807369"/><stop offset="1" stop-color="#49434a"/></linearGradient>
+    <linearGradient id="shop" x2="0" y2="1"><stop stop-color="#848184"/><stop offset="1" stop-color="#5f666b"/></linearGradient>
+    <linearGradient id="window" x2="0" y2="1"><stop stop-color="#84939d"/><stop offset="1" stop-color="#576873"/></linearGradient>
     <g id="lamp" fill="none" stroke-linecap="round">
       <path stroke="#1e2731" stroke-width="5" d="M0 0v-93q0-18 17-18h18"/>
       <path stroke="#687582" stroke-width="1.2" d="M-1-3v-90q0-18 17-18"/>
-      <path stroke="#292d3a" stroke-width="7" d="M27-110h13"/><path stroke="#bd9a6c" stroke-width="2" d="M29-108h9"/>
+      <path stroke="#292d3a" stroke-width="7" d="M27-110h13"/><path stroke="#8b9298" stroke-width="2" d="M29-108h9"/>
     </g>
     <g id="storefront">
       <rect width="126" height="57" fill="url(#window)" stroke="#28303a" stroke-width="3"/>
@@ -20,12 +20,12 @@
       <path stroke="#a28b70" opacity=".5" d="M5 10h19m17 0h16m11 0h21m16 0h15"/>
     </g>
   </defs>
-  <path fill="#26303c" d="M0 125h139l40 27v197H0zm268 42h144l26 28v156H268zM762 161h199l38 25v159H762zm441-60h202l35 23v222h-237z"/>
-  <path fill="#344357" d="M0 125h139v221H0zm268 42h144v179H268zm494-6h199v182H762zm441-60h202v244h-202z"/>
+  <path fill="#57636f" d="M0 125h139l40 27v197H0zm268 42h144l26 28v156H268zM762 161h199l38 25v159H762zm441-60h202l35 23v222h-237z"/>
+  <path fill="#788b9d" d="M0 125h139v221H0zm268 42h144v179H268zm494-6h199v182H762zm441-60h202v244h-202z"/>
   <path fill="url(#glass)" d="M0 140h130v169H0zm274 36h131v107H274zm496-4h185v122H770zm441-61h187v174h-187z"/>
-  <path fill="#333641" d="M86 63h152l40 26v257H86zm378 57h217l36 24v207H464zm560-54h154l47 26v258h-201z"/>
-  <path fill="#4e4c55" d="M86 63h152v282H86zm378 57h217v225H464zm560-54h154v281h-154z"/>
-  <path fill="#62606a" d="M80 62h160v9H80zm379 57h224v8H459zm560-54h162v9h-162z"/>
+  <path fill="#58616d" d="M86 63h152l40 26v257H86zm378 57h217l36 24v207H464zm560-54h154l47 26v258h-201z"/>
+  <path fill="#9e9691" d="M86 63h152v282H86zm378 57h217v225H464zm560-54h154v281h-154z"/>
+  <path fill="#b8aea5" d="M80 62h160v9H80zm379 57h224v8H459zm560-54h162v9h-162z"/>
   <path fill="url(#office)" d="M96 82h132v199H96zm377 53h198v139H473zm559-53h137v211h-137z"/>
   <path stroke="#626572" stroke-width="2" opacity=".55" d="M247 95v177m11-169v167m430-119v132m10-126v126m488-190v193m10-184v180m11-173v175"/>
   <path fill="#1c2430" d="M0 299h56v39H0zm213-36h22v81h-22zm506 9h28v70h-28zm492 17h26v60h-26z"/>
@@ -34,9 +34,9 @@
   <use href="#storefront" x="15" y="291"/><use href="#storefront" x="272" y="296"/>
   <use href="#storefront" x="487" y="288"/><use href="#storefront" x="769" y="296"/>
   <use href="#storefront" x="1009" y="298"/><use href="#storefront" x="1254" y="292"/>
-  <path fill="#393e48" d="M0 343l1440-8v52L0 395z"/>
+  <path fill="#878b90" d="M0 343l1440-8v52L0 395z"/>
   <path fill="url(#tiles)" d="M0 349l1440-8v44L0 390z"/>
-  <path fill="#686770" d="M0 388l1440-8v6L0 395z"/>
+  <path fill="#afb3b1" d="M0 388l1440-8v6L0 395z"/>
   <g font-family="sans-serif" font-size="13" letter-spacing="2" text-anchor="middle">
     <rect x="29" y="273" width="95" height="18" fill="#3b4855"/><text x="77" y="287" fill="#c9baa3">편의점</text>
     <rect x="482" y="265" width="137" height="21" fill="#574954"/><text x="551" y="280" fill="#cbc1af">약국</text>

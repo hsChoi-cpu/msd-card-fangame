@@ -15,16 +15,26 @@ assert.match(ui,/data-intent="\$\{esc\(x\.id\)\}"/);
 assert.match(ui,/data-slot="\$\{esc\(s\.id\)\}"/);
 console.log('PASS 11 V6.2 UI structure checks');
 
-for(const selector of ['intentConnections','idleCharacter','idleImage','idlePreview','idleReset']){
-  assert.ok(html.includes(`id="${selector}"`),selector);
-}
+assert.ok(html.includes('id="intentConnections"'));
+assert.doesNotMatch(html,/idleCharacter|idleImage|idleReset/);
+const assetConfig=fs.readFileSync('src/idle-sprites.ts','utf8');
+for(const key of ['zeta','yvonne','raid-1'])assert.ok(assetConfig.includes(key));
+assert.doesNotMatch(assetConfig,/indexedDB|localStorage/);
 assert.doesNotMatch(ui,/cardIllustration\(|일러스트 영역/);
 assert.match(ui,/special \? specialMana\(cost\) :/);
 assert.match(ui,/linkedIntents\.has\(intent\.id\)/);
-assert.match(ui,/game\.getUnit\(id\)\?\.hp>0/);
+assert.match(ui,/game\.intentTarget\(intent\)\?\.hp>0/);
 assert.match(css,/\.intent-connections \{[^}]*pointer-events: none/);
 for(const layer of ['skyline','buildings','road']){
   assert.ok(fs.existsSync(`src/scenery/city-${layer}.svg`));
   assert.match(html,new RegExp(`class="scenery-${layer}"`));
 }
-console.log('PASS V6.7.2 card, intent, scenery and sprite controls structure checks');
+assert.match(ui,/const id=intent\?\.targetSlotId/);
+assert.match(ui,/skill-info-effects/);
+assert.match(css,/max-height:calc\(50% - 8px\)/);
+assert.match(css,/min-width: clamp\(102px, 10\.5vw, 156px\)/);
+assert.match(ui,/--fan-angle/);
+assert.match(css,/\.action-dialog \{[^}]*inset: 0;[^}]*margin: auto;/);
+assert.doesNotMatch(html,/practiceRaid|심연의 군주/);
+for(const id of ['openTraining','restartDialog','trainingDialog','trainingCardDialog'])assert.ok(html.includes(`id="${id}"`),id);
+console.log('PASS V6.7.4 hand rollback, modal, training, slot arrows and scenery structure checks');

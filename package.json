@@ -1,6 +1,6 @@
 {
   "name": "msd-card-fangame",
-  "version": "6.7.2",
+  "version": "6.7.4",
   "private": true,
   "type": "module",
   "scripts": {

@@ -16,6 +16,64 @@ test('합 승리 효과 이후 피해 위력 재계산',()=>{const g=make(),a=g.
 test('합 동률이면 양쪽 공격 취소',()=>{const g=make(),a=g.allies[0],b=g.boss;const attack=c('tie','ATTACK',12);a.hand.push({...attack,uid:'tie'});a.slots[0].cardUid='tie';const intent=b.intents[0];intent.card=c('enemy','ATTACK',12);intent.targetId=a.id;const hp=a.hp,bhp=b.hp;g.resolveLinked(a.slots[0],intent);assert.equal(a.hp,hp);assert.equal(b.hp,bhp);});
 test('높은 보스 속도의 합에 회피를 조기 활성화',()=>{const g=make(),a=g.allies[1],b=g.boss;const evade=c('ev','EVADE',20);a.hand.push({...evade,uid:'ev'});const slot=a.slots[0];slot.cardUid='ev';slot.speed=3;const intent=b.intents[0];intent.card=c('strike','ATTACK',12);intent.speed=8;intent.targetId=a.id;g.resolveLinked(slot,intent);assert.equal(g.kw(a,'EVADE'),20);assert.equal(a.hp,a.maxHp);});
 test('가로채기 속도 엄격한 초과 비교',()=>{const g=make(),slot=g.allies[0].slots[0],intent=g.boss.intents[0];const hero=g.allies[0];hero.hand.push({...c('x','ATTACK',10),uid:'x'});slot.cardUid='x';intent.card=c('e','ATTACK',12);intent.targetId=g.allies[1].id;slot.speed=5;intent.speed=5;assert.equal(g.linkIntent(slot.id,intent.id).ok,false);slot.speed=6;assert.equal(g.linkIntent(slot.id,intent.id).ok,true);});
+test('슬롯 단위 대상, 같은 캐릭터의 다른 슬롯은 속도 우위 필요',()=>{
+  const g=new RaidBattle(()=>0,{partyIds:fixtureIds.slice(0,2)});
+  g.resolveTurn();g.nextTurn();
+  const [direct,other]=g.allies[0].slots;
+  assert.ok(direct&&other);
+  const intent=g.boss.intents[0];
+  assert.equal(intent.targetSlotId,direct.id);
+  assert.equal(g.intentTarget(intent),g.allies[0]);
+  intent.speed=5;
+  for(const slot of [direct,other]){
+    slot.speed=5;
+    slot.cardUid=slot.id;
+    g.allies[0].hand.push({...c(slot.id,'ATTACK',10),uid:slot.id});
+  }
+  assert.equal(g.linkIntent(other.id,intent.id).ok,false);
+  assert.equal(g.linkIntent(direct.id,intent.id).ok,true);
+  g.unlink(direct.id);
+  other.speed=6;
+  assert.equal(g.linkIntent(other.id,intent.id).ok,true);
+});
+test('도발과 비공격 행동의 슬롯 대상 구분',()=>{
+  const g=new RaidBattle(()=>0,{partyIds:fixtureIds.slice(0,2),encounter:{
+    name:'시험 보스',maxHp:100,speed:[3,3],moves:[c('공격','MULTI_ATTACK',6),c('방어','GUARD',3)],
+    planMoves:(_battle,count)=>Array.from({length:count},(_,i)=>i===1
+      ?c('방어','GUARD',3):{...c('공격','MULTI_ATTACK',6),hitCount:2})
+  }});
+  const taunter=g.allies[1];
+  g.apply(g.boss,'TAUNT',{sourceId:taunter.id});
+  g.resolveTurn();g.nextTurn();
+  const [attack,guard]=g.boss.intents;
+  assert.equal(attack.targetSlotId,taunter.slots[0].id);
+  assert.equal(g.intentTarget(attack),taunter);
+  assert.equal(guard.targetSlotId,undefined);
+  assert.equal(g.intentTarget(guard),g.boss);
+  const hp=taunter.hp;
+  g.resolveBoss(attack);
+  assert.ok(taunter.hp<hp);
+  taunter.hp=0;
+  const otherHp=g.allies[0].hp;
+  g.resolveBoss(attack);
+  assert.equal(g.allies[0].hp,otherHp);
+});
+test('훈련에서만 선택한 카드 실물을 가져오며 랜덤 캐스트를 처리',()=>{
+  const training=new RaidBattle(()=>0,{partyIds:['zeta']});
+  const [hero]=training.allies;
+  const id=hero.deck.find(card=>card.randomCast&&!hero.hand.some(item=>item.id===card.id)).id;
+  const physical=hero.deck.find(card=>card.id===id);
+  const before=hero.hand.length;
+  assert.equal(training.drawTrainingCard(id).ok,true);
+  assert.equal(hero.hand.length,before+1);
+  assert.equal(hero.hand.at(-1),physical);
+  assert.ok(!hero.deck.includes(physical));
+  assert.equal(physical.cast.turn,training.turn);
+  assert.equal(training.drawTrainingCard(id).ok,false);
+  const moves=[{...c('test','ATTACK',5)}];
+  const raid=new RaidBattle(()=>0,{partyIds:['zeta'],encounter:{name:'테스트',maxHp:100,speed:[2,2],moves}});
+  assert.equal(raid.drawTrainingCard(id).ok,false);
+});
 test('속도 예약이 다음 턴부터 적용',()=>{const g=make(),a=g.allies[0];g.apply(a,'HASTE',{potency:2});assert.equal(g.kw(a,'HASTE'),0);g.resolveTurn();g.nextTurn();assert.equal(g.kw(a,'HASTE'),2);});
 test('반격 피격 후 한 번 발동, 방어막 있어도 발동',()=>{const g=make(),a=g.allies[0],b=g.boss;a.counter={card:c('counter','COUNTER',14),remaining:1};g.apply(a,'SHIELD',{potency:30});const bHp=b.hp;g.dealAttack(b,a,c('strike','ATTACK',10));assert.equal(b.hp,bHp-14);assert.equal(a.counter.remaining,0);g.dealAttack(b,a,c('strike2','ATTACK',10));assert.equal(b.hp,bHp-14);});
 test('턴 종료 횟수 감소, 비횟수 제거',()=>{const g=make(),a=g.allies[0];g.apply(a,'ATTACK_UP',{potency:3,count:2});g.apply(a,'SHIELD',{potency:8});g.endTurn();assert.equal(a.keywords.ATTACK_UP.count,1);assert.equal(g.kw(a,'SHIELD'),0);g.endTurn();assert.equal(g.kw(a,'ATTACK_UP'),0);});

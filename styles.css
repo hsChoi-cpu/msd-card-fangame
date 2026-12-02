@@ -218,7 +218,7 @@ body.battle-active .combat-report summary{font-size:10px}
 body.battle-active .combat-report:not([open]){width:auto;opacity:.75}
 body.battle-active .combat-report .logs{height:min(34dvh,220px)}
 /* Fixed skill panels belong to the arena, outside all button stacking contexts. */
-.battle-arena .arena-skill-info{position:absolute;z-index:55;top:8px;width:min(310px,39%);max-height:clamp(84px,14dvh,134px);overflow-y:auto;overflow-x:hidden;padding:8px 11px;border:1px solid #738da9;border-radius:9px;background:#101b2df5;color:#e6edf7;box-shadow:0 10px 28px #0009;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .1s;scrollbar-width:thin}
+.battle-arena .arena-skill-info{position:absolute;z-index:55;top:8px;width:min(310px,39%);display:flex;flex-direction:column;max-height:calc(50% - 8px);overflow:hidden;padding:8px 11px;border:1px solid #738da9;border-radius:9px;background:#101b2df5;color:#e6edf7;box-shadow:0 10px 28px #0009;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .1s;scrollbar-width:thin}
 .battle-arena .arena-skill-info.ally-info{left:10px;border-color:#6daf9f}
 .battle-arena .arena-skill-info.enemy-info{right:10px;border-color:#ce8595}
 .battle-arena .arena-skill-info.visible{opacity:1;visibility:visible}
@@ -232,7 +232,7 @@ body.battle-active .combat-report .logs{height:min(34dvh,220px)}
 .battle-arena .intent-tooltip{display:none!important}
 @media(max-width:900px){body.battle-active .battle-arena{grid-template-columns:minmax(0,1.42fr) 15px minmax(0,.88fr)}body.battle-active .battle-hero .hero-body{height:clamp(55px,14dvh,115px)}body.battle-active .hero-body small{display:none}}
 @media(max-width:640px){body.battle-active .shell{padding:5px}body.battle-active .masthead h1 span{display:none}body.battle-active .masthead h1{font-size:14px}body.battle-active .battle-topline .eyebrow,body.battle-active #stageHelp{display:none}body.battle-active .battle-topline{flex-wrap:nowrap}body.battle-active .toolbar-buttons button{padding:4px;font-size:9px}body.battle-active .battle-arena{grid-template-columns:minmax(0,1.45fr) 7px minmax(0,.85fr);padding-top:70px}body.battle-active .arena-center span{display:none}body.battle-active .hero-body strong{font-size:8px}body.battle-active .battle-bottom{grid-template-columns:125px minmax(0,1fr)}body.battle-active .mana-panel{padding:6px}body.battle-active .arena-skill-info{width:46%;font-size:10px}body.battle-active .hero-health>span{font-size:8px}}
-@media(max-height:650px){body.battle-active #battleScreen{grid-template-rows:auto minmax(0,1fr) minmax(128px,26dvh)}body.battle-active .battle-arena{padding-top:58px}body.battle-active .battle-hero .hero-body{height:clamp(46px,12dvh,90px)}body.battle-active .boss-silhouette{height:clamp(54px,13dvh,110px)}body.battle-active .arena-skill-info{max-height:85px}}
+@media(max-height:650px){body.battle-active #battleScreen{grid-template-rows:auto minmax(0,1fr) minmax(128px,26dvh)}body.battle-active .battle-arena{padding-top:58px}body.battle-active .battle-hero .hero-body{height:clamp(46px,12dvh,90px)}body.battle-active .boss-silhouette{height:clamp(54px,13dvh,110px)}}
 
 /* Battle HUD and the clipboard opened from a unit's sprite. */
 body.battle-active #battleScreen {
@@ -866,8 +866,7 @@ body.battle-active .battle-arena { background: #1b2838; }
 .scenery-road { background-image: url('./src/scenery/city-road.svg'); }
 .battle-scenery::after {
   content: '';
-  background: linear-gradient(180deg, #0d152680, transparent 29%, transparent 69%, #090e18a6),
-    radial-gradient(ellipse at center 64%, transparent 25%, #0a111d4a);
+  background: linear-gradient(180deg, #acc9d91a, transparent 27%, transparent 72%, #14213264);
 }
 body.battle-active .battle-hero {
   margin-bottom: calc((2 - var(--unit-depth, 2)) * clamp(6px, 2dvh, 19px));
@@ -924,19 +923,34 @@ body.battle-active .arena-heading { z-index: 5; }
 }
 
 .settings-dialog { max-height: 90dvh; overflow: auto; }
-.idle-settings { border-top: 1px solid var(--line); padding-top: 10px; }
-.idle-settings h3 { margin: 0 0 8px; font-size: 15px; }
-.idle-controls { display: grid; gap: 6px; }
-.idle-controls select { padding: 6px 8px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 5px; }
-.idle-controls input { max-width: 100%; }
-.idle-preview {
-  height: 112px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--line);
-  background: #0f1828;
-  border-radius: 7px;
+
+
+/* The effect box alone scrolls, so the live stats and target stay readable. */
+.arena-skill-info > :not(.skill-info-effects) { flex-shrink: 0; }
+.arena-skill-info .skill-info-effects {
+  margin-top: 5px;
+  min-height: 0;
+  overflow: hidden;
+  padding: 5px 7px;
+  border: 1px solid #778fa56b;
+  border-radius: 5px;
+  background: #42607960;
 }
-.idle-preview img { width: 100%; height: 100%; min-height: 0; object-fit: contain; object-position: center bottom; }
-#idleStatus { color: #e9cc9f; }
-#idleStatus:empty { display: none; }
+.arena-skill-info .skill-info-effects .effect-copy { margin: 0; }
+
+
+.collection-actions, .dialog-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.action-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(440px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 20px;
+  overflow: auto;
+  color: var(--text);
+}
+.action-dialog::backdrop { background: #060a14c9; }
+.action-dialog h2 { margin: 0 0 10px; font-size: 20px; }
+.dialog-actions { margin-top: 16px; }
+.training-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
