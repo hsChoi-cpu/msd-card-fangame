@@ -4,13 +4,13 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#0c1220" />
-  <title>마법소녀들의 도시 · 레이드</title>
+  <title>마법소녀들의 도시 · 레이드 · V6.9.0</title>
 
 </head>
 <body>
   <div class="shell">
     <header class="masthead">
-      <div><div class="eyebrow">MAGICAL GIRLS CITY · RAID PROTOTYPE</div><h1>마법소녀들의 도시 <span>TACTICAL CARD RAID</span></h1></div>
+      <div><div class="eyebrow">MAGICAL GIRLS CITY · RAID PROTOTYPE</div><h1>마법소녀들의 도시 <span>TACTICAL CARD RAID · V6.9.0</span></h1></div>
       <div class="header-actions"><span id="turnBadge" class="pill hidden">TURN 1</span><button id="backToParty" class="ghost hidden">← 편성 화면</button><button id="toHome" class="ghost hidden">⌂ 메인으로</button></div>
     </header>
 
@@ -63,11 +63,11 @@
     </main>
 
     <main id="battleScreen" class="screen hidden">
-      <div class="battle-topline"><div><div class="eyebrow">02 / RAID BATTLE</div><h2 id="battleStage">행동 지정 단계</h2><p id="stageHelp" class="small muted">아군 슬롯 → 손패 카드 → 장착된 슬롯을 적 슬롯으로 드래그</p></div><div class="toolbar-buttons"><button id="chooseTrainingCard" class="ghost hidden" type="button" aria-haspopup="dialog">카드 선택</button><button id="returnToRaid" class="ghost hidden" type="button">보스 선택으로</button><button id="clearSlot" class="ghost">장착 해제</button><button id="execute" class="primary">⚔ 전투 실행</button><button id="nextTurn" class="primary hidden">다음 턴 →</button><button id="reset" class="ghost" aria-haspopup="dialog">↻ 다시 시작</button></div></div>
+      <div class="battle-topline"><div><div class="eyebrow">02 / RAID BATTLE</div><h2 id="battleStage">행동 지정 단계</h2><p id="stageHelp" class="small muted">아군 슬롯 → 손패 카드 → 장착된 슬롯을 적 슬롯으로 드래그</p></div><div class="toolbar-buttons"><button id="chooseTrainingCard" class="ghost hidden" type="button" aria-haspopup="dialog">카드 선택</button><button id="returnToRaid" class="ghost hidden" type="button">보스 선택으로</button><button id="clearSlot" class="ghost">장착 해제</button><button id="autoAssign" class="ghost" type="button">자동 지정</button><button id="execute" class="primary">⚔ 전투 실행</button><button id="reset" class="ghost" aria-haspopup="dialog">↻ 다시 시작</button></div></div>
 
-      <section class="battle-arena" id="battleArena" aria-label="전투 화면"><div id="allySkillInfo" class="arena-skill-info ally-info" role="tooltip" aria-live="off" aria-hidden="true"></div><div id="enemySkillInfo" class="arena-skill-info enemy-info" role="tooltip" aria-live="off" aria-hidden="true"></div><div class="battle-scenery" aria-hidden="true"><div class="scenery-skyline"></div><div class="scenery-buildings"></div><div class="scenery-road"></div></div><svg id="intentConnections" class="intent-connections" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"></svg><svg id="clashConnections" class="clash-connections" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"></svg>
+      <section class="battle-arena" id="battleArena" aria-label="전투 화면"><div id="battlePlayback" class="battle-playback" aria-hidden="true"></div><div id="allySkillInfo" class="arena-skill-info ally-info" role="tooltip" aria-live="off" aria-hidden="true"></div><div id="enemySkillInfo" class="arena-skill-info enemy-info" role="tooltip" aria-live="off" aria-hidden="true"></div><div class="battle-scenery" aria-hidden="true"><div class="scenery-skyline"></div><div class="scenery-buildings"></div><div class="scenery-road"></div></div><svg id="intentConnections" class="intent-connections" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"></svg><svg id="clashConnections" class="clash-connections" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"></svg>
         <div class="arena-side allies-side"><div class="arena-heading"><span>ALLIED PARTY</span><span>아군</span></div><div id="heroes" class="battle-heroes"></div></div>
-        <div class="arena-center" aria-hidden="true"><span>VS</span></div>
+        <div class="front-line" id="allyFront"></div><div class="arena-center" aria-hidden="true"><span>VS</span></div><div class="front-line opposing" id="enemyFront"></div>
         <div class="arena-side enemy-side"><div class="arena-heading"><span id="enemyHeading">RAID BOSS</span><span id="phaseBadge" class="phase">PHASE 1</span></div><div id="intents" class="battle-intents" aria-label="보스 행동 슬롯"></div><div class="boss-portrait"><button type="button" class="boss-silhouette unit-sprite" id="bossSprite" data-unit="boss" aria-haspopup="dialog" aria-label="적 전투 정보"></button></div><div id="bossVitals"></div><button id="targetBody" class="body-target">합 연결 해제 · 보스 본체 공격</button></div>
       </section>
 
@@ -123,10 +123,16 @@
     </div>
     <aside id="reportKeywordPopover" class="report-keyword-popover hidden" role="region" aria-labelledby="reportKeywordName" tabindex="0">
       <div class="report-keyword-heading"><span id="reportKeywordIcon" aria-hidden="true"></span><strong id="reportKeywordName"></strong></div>
-      <p id="reportKeywordDefinition"></p>
+      <p id="reportKeywordDefinition"></p><p id="reportKeywordFlavor" class="flavor-text hidden"></p>
     </aside>
   </dialog>
-  <div id="settingsPanel" class="special-target-overlay hidden" role="dialog" aria-modal="true" aria-label="설정"><div class="panel settings-dialog"><div class="modal-top"><h2>설정</h2><button id="closeSettings" class="ghost">✕</button></div><label class="toggle-label"><input id="animationsToggle" type="checkbox" checked/> 화면 애니메이션 사용</label></div></div>
+  <dialog id="resetGameDataDialog" class="panel action-dialog" aria-labelledby="resetGameDataTitle" aria-describedby="resetGameDataMessage">
+    <h2 id="resetGameDataTitle">게임 데이터 초기화</h2>
+    <p id="resetGameDataMessage">모든 게임 진행 기록, 캐릭터 해금 정보, 보스 클리어 기록, 저장된 설정이 삭제됩니다.<br>이 작업은 되돌릴 수 없습니다.<br>정말로 게임 데이터를 초기화하시겠습니까?</p>
+    <p id="resetGameDataError" class="hidden" role="alert"></p>
+    <div class="dialog-actions"><button id="cancelGameDataReset" type="button" class="ghost" autofocus>취소</button><button id="confirmGameDataReset" type="button" class="primary">초기화</button></div>
+  </dialog>
+  <div id="settingsPanel" class="special-target-overlay hidden" role="dialog" aria-modal="true" aria-label="설정"><div class="panel settings-dialog"><div class="modal-top"><h2>설정</h2><button id="closeSettings" class="ghost">✕</button></div><label class="toggle-label"><input id="animationsToggle" type="checkbox" checked/> 화면 애니메이션 사용</label><section class="settings-data"><h3>저장 데이터</h3><button id="resetGameData" class="ghost" type="button">게임 데이터 초기화</button></section><section class="settings-developer"><h3>개발 / 테스트</h3><button id="devUnlockRaids" class="ghost" type="button">모든 보스 및 난이도 해금</button></section></div></div>
   <div id="discardChoicePanel" class="special-target-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="discardChoiceTitle">
     <div class="panel special-target-dialog"><h2 id="discardChoiceTitle">버릴 카드 선택</h2><p class="muted small">카드 버리기 효과의 대상을 직접 선택합니다. 이미 장착된 카드는 제외됩니다.</p><div id="discardChoiceList" class="special-target-choices"></div></div>
   </div>

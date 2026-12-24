@@ -11,7 +11,7 @@ test('기존 키워드에 횟수만 추가하면 위력 그대로',()=>{const g=
 test('최초 횟수만 부여 시 위력 1',()=>{const g=make(),u=g.allies[0];g.apply(u,'ATTACK_UP',{count:3});assert.equal(u.keywords.ATTACK_UP.potency,1);});
 test('회피는 높은 값 유지',()=>{const g=make(),u=g.allies[0];g.apply(u,'EVADE',{potency:12});g.apply(u,'EVADE',{potency:8});assert.equal(g.kw(u,'EVADE'),12);g.apply(u,'EVADE',{potency:15});assert.equal(g.kw(u,'EVADE'),15);});
 test('회피 성공 유지, 실패 소멸',()=>{const g=make(),u=g.allies[0];g.apply(u,'EVADE',{potency:12});assert.equal(g.evade(u,11),true);assert.equal(g.kw(u,'EVADE'),12);assert.equal(g.evade(u,13),false);assert.equal(g.kw(u,'EVADE'),0);});
-test('방어막과 보호 취약 합산, 실제 HP 피해',()=>{const g=make(),a=g.allies[0],b=g.boss;g.apply(b,'PROTECTION',{potency:2,count:2});g.apply(b,'VULNERABLE',{potency:3,count:2});g.apply(b,'SHIELD',{potency:8});const hp=b.hp;g.dealAttack(a,b,c('test','ATTACK',20));assert.equal(b.hp,hp-14);assert.equal(g.kw(b,'SHIELD'),0);});
+test('보호막과 보호 취약 합산, 실제 HP 피해',()=>{const g=make(),a=g.allies[0],b=g.boss;g.apply(b,'PROTECTION',{potency:2,count:2});g.apply(b,'VULNERABLE',{potency:3,count:2});g.apply(b,'SHIELD',{potency:8});const hp=b.hp;g.dealAttack(a,b,c('test','ATTACK',20));assert.equal(b.hp,hp-14);assert.equal(g.kw(b,'SHIELD'),0);});
 test('합 승리 효과 이후 피해 위력 재계산',()=>{const g=make(),a=g.allies[0],b=g.boss;const attack=c('boost','ATTACK',15,[{trigger:'ON_CLASH_WIN',action:'APPLY_KEYWORD',keyword:'ATTACK_UP',potency:3,target:'SELF'}]);a.hand.push({...attack,uid:'test-card'});const slot=a.slots[0];slot.cardUid='test-card';const intent=b.intents[0];intent.card=c('enemy','ATTACK',12);intent.targetId=a.id;g.resolveLinked(slot,intent);assert.equal(b.hp,b.maxHp-18);});
 test('합 동률이면 양쪽 공격 취소',()=>{const g=make(),a=g.allies[0],b=g.boss;const attack=c('tie','ATTACK',12);a.hand.push({...attack,uid:'tie'});a.slots[0].cardUid='tie';const intent=b.intents[0];intent.card=c('enemy','ATTACK',12);intent.targetId=a.id;const hp=a.hp,bhp=b.hp;g.resolveLinked(a.slots[0],intent);assert.equal(a.hp,hp);assert.equal(b.hp,bhp);});
 test('높은 보스 속도의 합에 회피를 조기 활성화',()=>{const g=make(),a=g.allies[1],b=g.boss;const evade=c('ev','EVADE',20);a.hand.push({...evade,uid:'ev'});const slot=a.slots[0];slot.cardUid='ev';slot.speed=3;const intent=b.intents[0];intent.card=c('strike','ATTACK',12);intent.speed=8;intent.targetId=a.id;g.resolveLinked(slot,intent);assert.equal(g.kw(a,'EVADE'),20);assert.equal(a.hp,a.maxHp);});
@@ -75,7 +75,7 @@ test('훈련에서만 선택한 카드 실물을 가져오며 랜덤 캐스트�
   assert.equal(raid.drawTrainingCard(id).ok,false);
 });
 test('속도 예약이 다음 턴부터 적용',()=>{const g=make(),a=g.allies[0];g.apply(a,'HASTE',{potency:2});assert.equal(g.kw(a,'HASTE'),0);g.resolveTurn();g.nextTurn();assert.equal(g.kw(a,'HASTE'),2);});
-test('반격 피격 후 한 번 발동, 방어막 있어도 발동',()=>{const g=make(),a=g.allies[0],b=g.boss;a.counter={card:c('counter','COUNTER',14),remaining:1};g.apply(a,'SHIELD',{potency:30});const bHp=b.hp;g.dealAttack(b,a,c('strike','ATTACK',10));assert.equal(b.hp,bHp-14);assert.equal(a.counter.remaining,0);g.dealAttack(b,a,c('strike2','ATTACK',10));assert.equal(b.hp,bHp-14);});
+test('반격 피격 후 한 번 발동, 보호막 있어도 발동',()=>{const g=make(),a=g.allies[0],b=g.boss;a.counter={card:c('counter','COUNTER',14),remaining:1};g.apply(a,'SHIELD',{potency:30});const bHp=b.hp;g.dealAttack(b,a,c('strike','ATTACK',10));assert.equal(b.hp,bHp-14);assert.equal(a.counter,null);g.dealAttack(b,a,c('strike2','ATTACK',10));assert.equal(b.hp,bHp-14);});
 test('턴 종료 횟수 감소, 비횟수 제거',()=>{const g=make(),a=g.allies[0];g.apply(a,'ATTACK_UP',{potency:3,count:2});g.apply(a,'SHIELD',{potency:8});g.endTurn();assert.equal(a.keywords.ATTACK_UP.count,1);assert.equal(g.kw(a,'SHIELD'),0);g.endTurn();assert.equal(g.kw(a,'ATTACK_UP'),0);});
 test('보스 상대로 정상 턴 해결과 다음 턴 진행',()=>{const g=make();g.resolveTurn();assert.equal(g.status,'REVIEW');g.nextTurn();assert.equal(g.turn,2);assert.equal(g.status,'PLANNING');});
 // V2 regression and event-system tests
@@ -89,7 +89,7 @@ test('합 패배 후 활성화된 회피에 재판정하고 유지',()=>{
   assert.equal(a.hp,a.maxHp);assert.equal(g.kw(a,'EVADE'),20);
   assert.equal(g.events.some(e=>e.type==='EVADE_SUCCESS'),true);
 });
-test('회피 실패 시 방어막으로 피해 막아도 회피 소멸',()=>{
+test('회피 실패 시 보호막으로 피해 막아도 회피 소멸',()=>{
   const g=make(),a=g.allies[0],b=g.boss;
   g.apply(a,'EVADE',{potency:5});g.apply(a,'SHIELD',{potency:30});
   g.dealAttack(b,a,c('strong','ATTACK',12));
@@ -177,7 +177,7 @@ test('V3 사용 시 카드 드로우 효과',()=>{
   assert.equal(a.hand.length,before+2);
   assert.equal(g.events.some(e=>e.type==='CARDS_DRAWN'&&e.count===2),true);
 });
-test('V3 추가 피해는 기존 취약·보호·방어막을 반영',()=>{
+test('V3 추가 피해는 기존 취약·보호·보호막을 반영',()=>{
   const g=make(),a=g.allies[0],b=g.boss;
   g.apply(b,'VULNERABLE',{potency:2,count:2});g.apply(b,'PROTECTION',{potency:1,count:2});g.apply(b,'SHIELD',{potency:3});
   g.activate(c('bonus','ATTACK',1,[fx('ON_USE','DEAL_DAMAGE',{target:'TARGET',value:10})]),a,b);
@@ -273,19 +273,19 @@ test('일반 키워드 최초 위력·횟수 99 제한',()=>{const g=make(),u=g.
 test('기존 키워드 합산 시 99 제한',()=>{const g=make(),u=g.allies[0];g.apply(u,'VULNERABLE',{potency:98,count:98});g.apply(u,'VULNERABLE',{potency:10,count:10});assert.deepEqual(u.keywords.VULNERABLE,{potency:99,count:99});});
 test('위력만 추가 시 횟수 유지 + 99 제한',()=>{const g=make(),u=g.allies[0];g.apply(u,'ATTACK_UP',{potency:95,count:2});g.apply(u,'ATTACK_UP',{potency:20});assert.deepEqual(u.keywords.ATTACK_UP,{potency:99,count:2});});
 test('횟수만 추가 시 위력 유지 + 99 제한',()=>{const g=make(),u=g.allies[0];g.apply(u,'ATTACK_UP',{potency:3,count:90});g.apply(u,'ATTACK_UP',{count:20});assert.deepEqual(u.keywords.ATTACK_UP,{potency:3,count:99});});
-test('회피와 방어막 99 제한',()=>{const g=make(),u=g.allies[0];g.apply(u,'EVADE',{potency:200});g.apply(u,'SHIELD',{potency:70});g.apply(u,'SHIELD',{potency:80});assert.equal(g.kw(u,'EVADE'),99);assert.equal(g.kw(u,'SHIELD'),99);});
-test('신속 예약·활성 위력과 횟수 99 제한',()=>{const g=make(),u=g.allies[0];g.apply(u,'HASTE',{potency:90,count:90});g.apply(u,'HASTE',{potency:30,count:30});assert.deepEqual(u.pending[0],{id:'HASTE',potency:99,count:99});g.activatePending(u);assert.deepEqual(u.keywords.HASTE,{potency:99,count:99});});
+test('회피와 보호막 99 제한',()=>{const g=make(),u=g.allies[0];g.apply(u,'EVADE',{potency:200});g.apply(u,'SHIELD',{potency:70});g.apply(u,'SHIELD',{potency:80});assert.equal(g.kw(u,'EVADE'),99);assert.equal(g.kw(u,'SHIELD'),99);});
+test('신속 예약·활성 위력과 횟수 99 제한',()=>{const g=make(),u=g.allies[0];g.apply(u,'HASTE',{potency:90,count:90});g.apply(u,'HASTE',{potency:30,count:30});assert.deepEqual(u.pending,[{id:'HASTE',potency:90,count:90},{id:'HASTE',potency:30,count:30}]);g.activatePending(u);assert.deepEqual(u.keywords.HASTE,{potency:99,count:99});});
 test('키워드 직접 조정은 99로 제한',()=>{const g=make(),u=g.allies[0];g.apply(u,'ATTACK_UP',{potency:20,count:10});g.modifyKeyword(u,'ATTACK_UP',{potency:999,count:999});assert.deepEqual(u.keywords.ATTACK_UP,{potency:99,count:99});});
 test('과도한 속박에도 속도 최솟값은 1',()=>{const g=make(),u=g.allies[0];g.apply(u,'BIND',{potency:99});g.activatePending(u);assert.equal(g.speedFor(u),1);});
 test('과도한 위력 감소에도 카드 최종 위력 0',()=>{const g=make(),u=g.allies[0];g.apply(u,'ATTACK_DOWN',{potency:99});assert.equal(g.finalPower(u,c('weak','ATTACK',5)),0);});
 // V5 roster, deck, mana, hand retention and passive regression tests.
 const {HEROES}=require('./.test-dist/engine.js');
-test('V6.7 플레이어블 덱은 10장, 제타 8종 이본느 6종',()=>{
+test('플레이어블 덱은 10장, 제타 8종 이본느 6종 제니아 7종 휘트니 9종 티에스 6종',()=>{
   const roster=HEROES.filter(hero=>!fixtureIds.includes(hero.id));
-  assert.deepEqual(roster.map(hero=>hero.id),['zeta','yvonne']);
+  assert.deepEqual(roster.map(hero=>hero.id),['zeta','yvonne','xenia','whitney','veronica','union','ts','skadi','reaper']);
   for(const hero of roster){
     assert.equal(hero.deck.length,10,hero.id);
-    assert.equal(new Set(hero.deck.map(c=>c.id)).size,hero.id==='zeta'?8:6,hero.id);
+    assert.equal(new Set(hero.deck.map(c=>c.id)).size,({zeta:8,yvonne:6,xenia:7,whitney:9,veronica:7,union:6,ts:6,skadi:6,reaper:6})[hero.id],hero.id);
     assert.ok(hero.deck.every(c=>Number.isInteger(c.manaCost)&&c.manaCost>=0));
   }
 });
@@ -442,18 +442,22 @@ test('V5.3 특수 카드는 슬롯을 소모하지 않고 즉시 사용 및 버�
   assert.equal(a.hand.length,hand-1);assert.equal(a.discard.includes(x),true);
   assert.equal(a.usedThisTurn,1);
 });
-test('V5.3 특수 대상 제한: 아군 대상과 적 대상 검증',()=>{
+test('대상 지정형 특수는 진영과 관계없이 사용 가능',()=>{
   const g=make(),a=g.allies[0],b=g.allies[1];
   const x={...c('gift','SPECIAL',0,[fx('ON_USE','HEAL',{target:'TARGET',value:3})]),manaCost:0,specialTarget:'ALLY',uid:'gift'};
   b.hp-=5;a.hand.push(x);
+  g.boss.hp=0;
   assert.equal(g.playSpecial(a.id,x.uid,'boss').ok,false);
   assert.equal(a.hand.includes(x),true);
+  g.boss.hp=g.boss.maxHp;
   assert.equal(g.playSpecial(a.id,x.uid,b.id).ok,true);
   assert.equal(b.hp,b.maxHp-2);
   const y={...c('hex','SPECIAL',0,[fx('ON_USE','APPLY_KEYWORD',{target:'TARGET',keyword:'VULNERABLE',potency:2})]),manaCost:0,specialTarget:'ENEMY',uid:'hex'};
   a.hand.push(y);
-  assert.equal(g.playSpecial(a.id,y.uid,b.id).ok,false);
-  assert.equal(g.playSpecial(a.id,y.uid,'boss').ok,true);
+  assert.equal(g.playSpecial(a.id,y.uid,b.id).ok,true);
+  assert.equal(g.kw(b,'VULNERABLE'),2);
+  a.hand.push({...y,uid:'hex-boss'});
+  assert.equal(g.playSpecial(a.id,'hex-boss','boss').ok,true);
   assert.equal(g.kw(g.boss,'VULNERABLE'),2);
 });
 test('V5.3 특수 사용 전 예약된 마력 비용은 보호',()=>{
@@ -472,6 +476,26 @@ test('V5.3 특수 사용 장수는 다음 턴 드로우량에 포함',()=>{
   g.resolveTurn();assert.equal(a.lastTurnUsed,1);
   g.nextTurn();assert.equal(a.turn,undefined); // no persistent special slot state
   assert.equal(a.usedThisTurn,0);
+});
+test('생성 특수 카드는 다음 턴 보충 드로우에서 제외',()=>{
+  const g=make(),a=g.allies[0];
+  const special={...c('instant','SPECIAL',0),manaCost:0};
+  const generated=g.createCard(a,special);
+  const ordinary={...special,uid:'ordinary-instant'};
+  a.hand.push(ordinary);
+  assert.equal(g.playSpecial(a.id,generated.uid).ok,true);
+  assert.equal(g.playSpecial(a.id,ordinary.uid).ok,true);
+  g.resolveTurn();
+  assert.equal(a.lastTurnUsed,1);
+  const requests=[];
+  const draw=g.draw.bind(g);
+  g.draw=(owner,count)=>{
+    if(owner===a)requests.push(count);
+    draw(owner,count);
+  };
+  g.nextTurn();
+  assert.equal(g.turn,2);
+  assert.equal(requests[0],1);
 });
 test('V5.3 종료 시 손패 7장 상한, 무작위 버림 더미로 이동',()=>{
   const g=make(),a=g.allies[0];

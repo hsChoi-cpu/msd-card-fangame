@@ -56,6 +56,7 @@ const passive = {
 };
 const encounter = {
   name:'Fixture', maxHp:559, speed:[2,5], moves, passives:[passive],
+  resources:{TEST_HUNGER:{name:'Fixture hunger',tooltip:'Fixture resource',min:0,max:99}},
   pickMove:(battle,index)=>moves[(index+battle.kw(battle.boss,'TEST_HUNGER')-1)%2]
 };
 const battle = new RaidBattle(()=>0,{encounter,partyIds:['zeta']});

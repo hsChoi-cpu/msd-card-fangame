@@ -11,13 +11,15 @@ interface RaidProgress {
   oblivionClears: number[];
   announcedClears: number;
   announcedOblivion: number;
+  developerUnlock?: true;
+  extraClears?: string[];
 }
 
 (function (root: any) {
   const difficulties: readonly RaidDifficulty[] = ['OMEN', 'CALAMITY', 'OBLIVION'];
   // Each entry corresponds to one position, starting at 1 o'clock.
   const bosses: (RaidBossEntry | null)[] = [
-    root.AbaddonRaid ?? null, null, null, null, null, null, null, null, null, null, null, null
+    root.AbaddonRaid ?? null, (root.RaidExpansion??(typeof module!=='undefined'?require('./expansion.js'):null))?.entry??null, null, null, null, null, null, null, null, null, null, null
   ];
   // Raid selection and progression share the same zero-based boss position.
   const partyLimits: readonly Readonly<Record<RaidDifficulty,number>>[] = [
@@ -54,6 +56,9 @@ interface RaidProgress {
       : [];
     return {
       regularClears, oblivionClears,
+      ...(raw?.developerUnlock===true?{developerUnlock:true as const}:{}),
+      ...(Array.isArray(raw?.extraClears)&&raw.extraClears.length?{extraClears:[...new Set(raw.extraClears.filter(key=>
+        typeof key==='string'&&/^([0-9]|1[01]):(OMEN|CALAMITY|OBLIVION)$/.test(key)))]}:{}),
       announcedClears: count(raw?.announcedClears, regularClears),
       announcedOblivion: count(raw?.announcedOblivion, oblivionClears.length)
     };
@@ -61,6 +66,7 @@ interface RaidProgress {
 
   function isUnlocked(progress: RaidProgress, index: number, difficulty: RaidDifficulty): boolean {
     if (!Number.isInteger(index) || index < 0 || index >= bosses.length) return false;
+    if(progress.developerUnlock&&difficulties.includes(difficulty))return true;
     switch (difficulty) {
       case 'OMEN': return progress.regularClears >= index * 2;
       case 'CALAMITY': return progress.regularClears >= index * 2 + 1;
@@ -71,17 +77,27 @@ interface RaidProgress {
 
   function isCleared(progress: RaidProgress, index: number, difficulty: RaidDifficulty): boolean {
     if (!isUnlocked(progress, index, difficulty)) return false;
+    if(progress.extraClears?.includes(`${index}:${difficulty}`))return true;
     if (difficulty === 'OBLIVION') return progress.oblivionClears.includes(index);
     return progress.regularClears > index * 2 + (difficulty === 'CALAMITY' ? 1 : 0);
   }
 
   function recordClear(progress: RaidProgress, index: number, difficulty: RaidDifficulty): RaidProgress {
     if (!isUnlocked(progress, index, difficulty) || isCleared(progress, index, difficulty)) return progress;
+    const sequential=isUnlocked({...progress,developerUnlock:undefined},index,difficulty);
+    if(!sequential)return {...progress,extraClears:[...(progress.extraClears??[]),`${index}:${difficulty}`]};
     if (difficulty === 'OBLIVION') return {...progress, oblivionClears: [...progress.oblivionClears, index]};
-    return {...progress, regularClears: progress.regularClears + 1};
+    let regularClears=progress.regularClears+1;
+    while(regularClears<regularClearCount&&progress.extraClears?.includes(
+      `${Math.floor(regularClears/2)}:${regularClears%2?'CALAMITY':'OMEN'}`))regularClears++;
+    return {...progress, regularClears};
   }
 
-  const api = {difficulties, bosses, regularClearCount, partyLimit, readProgress, isUnlocked, isCleared, recordClear};
+  function isHeroUnlocked(progress:RaidProgress,id:string):boolean {
+    return bosses.some((boss,index)=>boss?.encounters.OMEN?.fixedParty?.includes(id)&&isCleared(progress,index,'OMEN'));
+  }
+
+  const api = {isHeroUnlocked,difficulties, bosses, regularClearCount, partyLimit, readProgress, isUnlocked, isCleared, recordClear};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.RaidCampaign = api;
 })(typeof window !== 'undefined' ? window : globalThis);

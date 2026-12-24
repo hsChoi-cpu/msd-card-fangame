@@ -7,7 +7,7 @@ const hunger = 'ABADDON_HUNGER', satiety = 'ABADDON_SATIETY', frustration = 'ABA
 const names = ['abaddon-cut','abaddon-mince','abaddon-tear','abaddon-eat','abaddon-devour'];
 const byId = id => structuredClone(encounter.moves.find(move=>move.id===`abaddon-${id}`));
 const fixtures=require('./test-fixtures.cjs');
-const make = (rng=()=>0) => new RaidBattle(rng,{encounter,partyIds:fixtures.slice(0,3)});
+const make = (rng=()=>0) => new RaidBattle(rng,{encounter:{...encounter,fixedParty:undefined},partyIds:fixtures.slice(0,3)});
 const value = (game,id) => game.kw(game.boss,id);
 const essential = game => game.boss.intents.filter(intent=>['abaddon-eat','abaddon-devour'].includes(intent.card.id));
 const results = game => game.events.filter(event=>event.type==='CLASH');
@@ -55,7 +55,7 @@ assert.equal(encounter.sprite,undefined);
   const g=make(), cut=byId('cut');
   g.apply(g.boss,'ATTACK_UP',{potency:2});
   g.apply(g.boss,'POWER_UP',{potency:1});
-  for(const [stage,power,outgoing] of [[1,11,1],[2,11,1.1],[3,12,1.2],[4,13,1.3],[5,13,1.3],[3,12,1.2]]){
+  for(const [stage,power,outgoing] of [[1,11,1],[2,11,1.1],[3,11,1.2],[4,11,1.3],[5,12,1.4],[3,11,1.2]]){
     g.setBossResource(hunger,stage);
     assert.equal(g.finalPower(g.boss,cut),power);
     const ally=g.allies[0], before=ally.hp;
@@ -89,19 +89,22 @@ for(const [keyword,costModifier,expected] of [[null,0,3],['MANA_EFFICIENCY',0,2]
   clash(g,byId('eat'),1,4);
   assert.equal(value(g,satiety),10);
   g.endTurn();
-  assert.deepEqual([g.boss.hp,value(g,satiety),value(g,hunger)],[555,10,1]);
+  assert.deepEqual([g.boss.hp,value(g,satiety),value(g,hunger)],[555,10,5]);
   g.startTurn();
-  assert.equal(essential(g)[0].card.id,'abaddon-eat');
+  assert.equal(essential(g)[0].card.id,'abaddon-devour');
+  assert.equal(value(g,hunger),5);
+  clash(g,essential(g)[0].card,40);
+  assert.equal(value(g,hunger),1);
   g.endTurn();
   assert.deepEqual([g.boss.hp,value(g,satiety)],[559,9]);
   g.startTurn();g.endTurn();
+  assert.equal(value(g,satiety),8);
+  g.startTurn();g.endTurn();
   assert.equal(value(g,satiety),7);
-  g.startTurn();g.endTurn();
-  assert.equal(value(g,satiety),4);
   g.startTurn();clash(g,byId('eat'),1,1);g.endTurn();
-  assert.equal(value(g,satiety),5);
+  assert.equal(value(g,satiety),8);
   g.startTurn();g.endTurn();
-  assert.equal(value(g,satiety),4);
+  assert.equal(value(g,satiety),7);
 }
 
 {
@@ -112,14 +115,16 @@ for(const [keyword,costModifier,expected] of [[null,0,3],['MANA_EFFICIENCY',0,2]
   g.startTurn();
   const [intent]=essential(g);
   assert.equal(intent.card.id,'abaddon-devour');
-  assert.equal(g.finalPower(g.boss,intent.card),20);
+  assert.equal(g.finalPower(g.boss,intent.card),19);
   g.activate(intent.card,g.boss,target);
+  assert.equal(value(g,hunger),5);
+  g.runEffects(intent.card,'BEFORE_CLASH',g.boss,target);
   assert.equal(value(g,hunger),1);
-  assert.equal(g.finalPower(g.boss,intent.card),20);
+  assert.equal(g.finalPower(g.boss,intent.card),19);
   assert.equal(g.finalPower(g.boss,byId('cut')),8);
   const before=target.hp;
-  g.dealAttack(g.boss,target,intent.card);
-  assert.equal(before-target.hp,27);
+  g.dealAttack(g.boss,target,intent.card,{clashed:true});
+  assert.equal(before-target.hp,29);
   assert.equal(value(g,satiety),5);
   assert.equal(value(g,frustration),0);
   assert.deepEqual(target.keywords.BLEED,{potency:4,count:2});
@@ -148,7 +153,7 @@ for(const [keyword,costModifier,expected] of [[null,0,3],['MANA_EFFICIENCY',0,2]
   assert.equal(enhanced.enhanced,true);
   assert.equal(enhanced.power,23);
   clash(g,enhanced,40);
-  assert.equal(results(g).at(-1).bossPower,24);
+  assert.equal(results(g).at(-1).bossPower,23);
   assert.equal(value(g,frustration),0);
   assert.equal(value(g,'VULNERABLE'),0);
   assert.equal(g.boss.pending.find(item=>item.id==='VULNERABLE').potency,3);

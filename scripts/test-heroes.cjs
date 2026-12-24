@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const {RaidBattle,HEROES,PASSIVES,PLAYER_KEYWORDS,validateCard}=require('../.test-dist/engine.js');
 const {encounters}=require('../.test-dist/abaddon.js');
-const make=(rng=()=>0,partyIds=['zeta','yvonne'])=>new RaidBattle(rng,{partyIds,encounter:encounters.OMEN});
+const make=(rng=()=>0,partyIds=['zeta','yvonne'])=>new RaidBattle(rng,{partyIds,encounter:{...encounters.OMEN,fixedParty:undefined}});
 const template=(id)=>HEROES.flatMap(hero=>hero.deck).find(card=>card.id===id);
 const specimen=(id)=>structuredClone(template(id));
 const all=(battle)=>[...battle.allies,battle.boss];
@@ -20,14 +20,14 @@ function play(g,owner,id,target){
 }
 function finish(g){g.resolveTurn();assert.equal(g.status,'REVIEW');g.nextTurn();}
 assert.deepEqual(HEROES.map(h=>[h.id,h.maxHp,h.maxMana,h.manaRegen,h.speed]),[
-  ['zeta',95,40,4,[1,5]],['yvonne',112,16,3,[2,6]]
+  ['zeta',95,40,4,[1,5]],['yvonne',112,16,3,[2,5]],['xenia',102,18,2,[3,6]],['whitney',120,20,2,[3,6]],['veronica',130,20,3,[2,6]],['union',100,25,1,[1,5]],['ts',110,27,3,[5,8]],['skadi',115,26,2,[2,6]],['reaper',104,24,0,[1,6]]
 ]);
-assert.deepEqual(HEROES.map(h=>[h.deck.length,new Set(h.deck.map(c=>c.id)).size]),[[10,8],[10,6]]);
-assert.deepEqual(HEROES[0].deck.map(c=>[c.power,c.manaCost]).slice(0,7),[[11,1],[11,1],[13,2],[13,2],[15,3],[14,1],[9,0]]);
-assert.deepEqual(HEROES[1].deck.map(c=>[c.power,c.manaCost]),[[9,0],[9,0],[10,2],[10,1],[10,1],[12,1],[12,1],[0,2],[0,2],[0,5]]);
+assert.deepEqual(HEROES.map(h=>[h.deck.length,new Set(h.deck.map(c=>c.id)).size]),[[10,8],[10,6],[10,7],[10,9],[10,7],[10,6],[10,6],[10,6],[10,6]]);
+assert.deepEqual(HEROES[0].deck.map(c=>[c.power,c.manaCost]).slice(0,7),[[11,1],[11,1],[13,2],[13,2],[15,3],[14,1],[10,0]]);
+assert.deepEqual(HEROES[1].deck.map(c=>[c.power,c.manaCost]),[[12,2],[12,2],[12,2],[11,1],[11,1],[12,1],[12,1],[0,2],[0,2],[0,5]]);
 assert.ok(!template('zeta-breath'));
 assert.deepEqual([PASSIVES.zeta[2].name,PASSIVES.zeta[2].description,PASSIVES.zeta[2].effects],['???','???',[]]);
-assert.equal(Object.keys(PLAYER_KEYWORDS).length,7);
+assert.ok(PLAYER_KEYWORDS.INCAPACITATED);
 for(const h of HEROES)for(const card of [...h.deck,...PASSIVES[h.id]])assert.deepEqual(validateCard(card),[]);
 
 {
@@ -105,6 +105,7 @@ for(const h of HEROES)for(const card of [...h.deck,...PASSIVES[h.id]])assert.dee
   assert.equal(breaths.length,2);
   z.mana=30;g.rng=()=>.999;
   assert.equal(g.playSpecial(z.id,breaths[0].uid).ok,true);
+  assert.equal(z.usedThisTurn,0);
   assert.equal(z.mana,33);
   g.endTurn();
   assert.ok(breaths.every(c=>z.exhaust.includes(c)&&!z.hand.includes(c)&&!z.discard.includes(c)&&!z.deck.includes(c)));
@@ -139,7 +140,7 @@ for(const h of HEROES)for(const card of [...h.deck,...PASSIVES[h.id]])assert.dee
   g.dealAttack(y,b,specimen('yvonne-water'));
   g.dealAttack(y,b,specimen('yvonne-roots'));
   assert.equal(count(g,b,seed),4);
-  assert.equal(b.pending.find(k=>k.id==='BIND').potency,3);
+  assert.equal(b.pending.filter(k=>k.id==='BIND').reduce((sum,k)=>sum+k.potency,0),3);
   play(g,y,'yvonne-shelter',z);
   assert.equal(count(g,z,'SHIELD'),23);assert.equal(count(g,z,seed),3);
   y.hp=100;g.activate(specimen('yvonne-guard'),y,b);
@@ -186,7 +187,7 @@ for(const h of HEROES)for(const card of [...h.deck,...PASSIVES[h.id]])assert.dee
   delete z.keywords.SHIELD;
   g.setBossResource('ABADDON_HUNGER',1);
   const hp=z.hp;g.dealAttack(b,z,strike(20));
-  assert.equal(hp-z.hp,14); // 20 less 20% protection and 10% shield flower.
+  assert.equal(hp-z.hp,10); // 20 less 20% protection and 30% shield flower.
   delete b.keywords.VULNERABLE;delete b.keywords.RUPTURE;
   sequence(g,[.49,.5,.1]);
   const bossHp=b.hp;
@@ -194,6 +195,7 @@ for(const h of HEROES)for(const card of [...h.deck,...PASSIVES[h.id]])assert.dee
   assert.equal(bossHp-b.hp,43);
   assert.equal(g.events.filter(e=>e.type==='EFFECT_DAMAGE'&&e.targetId===b.id).length,2);
   assert.equal(count(g,b,'BLEED'),3);
+  assert.equal(b.keywords.BLEED.count,3);
 }
 
 {
@@ -208,4 +210,20 @@ for(const h of HEROES)for(const card of [...h.deck,...PASSIVES[h.id]])assert.dee
   g.reset();
   assert.ok(all(g).every(u=>g.kw(u,seed)===1&&!u.keywords[cactus]));
 }
+{
+  const g=make(),[z,y]=g.allies,b=g.boss;
+  const water=specimen('yvonne-water');
+  delete y.keywords[seed];
+  g.activate(specimen('yvonne-guard'),y,b);
+  assert.equal(count(g,y,seed),1);
+  g.runEffects(water,'ON_CLASH_WIN',y,b);
+  assert.deepEqual([count(g,z,seed),count(g,y,seed),count(g,b,seed)],[2,2,1]);
+  g.dealAttack(y,b,water);
+  assert.equal(count(g,z,seed),2);
+}
+assert.equal(specimen('zeta-fireball').name,specimen('xenia-fireball').name);
+assert.equal(specimen('zeta-fireball').power,13);
+assert.equal(specimen('xenia-fireball').power,11);
+assert.equal(PLAYER_KEYWORDS.YVONNE_VITE.name,"비테 스피노조");
+assert.equal(PLAYER_KEYWORDS.YVONNE_SCUTARIA.flavor,'"방패꽃, 아주 단단한 꽃과 잎사귀로 아군을 보호한다."');
 console.log('PASS V6.7 heroes: roster, cards, casts, reactions, generated cards, seed, all flowers, turn order and reset');

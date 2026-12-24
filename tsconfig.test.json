@@ -14,8 +14,12 @@
   },
   "include": [
     "src/types.ts",
-    "src/engine.ts",
+    "src/engine.ts", "src/summons.ts", "src/v690-data.ts", "src/skadi-reaper.ts",
     "src/heroes.ts",
+    "src/xenia.ts",
+    "src/whitney.ts",
+    "src/expansion.ts",
+    "src/ts-character.ts",
     "src/raid.ts",
     "src/abaddon.ts"
   ]
