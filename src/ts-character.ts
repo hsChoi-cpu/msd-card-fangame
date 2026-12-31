@@ -86,7 +86,7 @@
     const intrinsic=(gear(b,u)-1)*3;
     if(intrinsic){
       b.note(`${u.name}: [기어 ${gear(b,u)}] 신속 +${intrinsic} · 배수 제외`);
-      b.apply(u,'HASTE',{potency:intrinsic,count:1,immediate:true,unscaledHaste:true});
+      b.apply(u,'HASTE',{potency:intrinsic,immediate:true,unscaledHaste:true});
     }
     const triggered=b.rng()<.30;
     b.note(`${u.name}: [자기 혐오] 턴 시작 30% 판정 ${triggered?'성공 · 피해량 감소 1, 방어력 감소 1 획득':'실패'}`);
@@ -179,7 +179,7 @@
       }
     }
     if(event==='ON_HIT'){
-      if(c.id===aimed.id)b.apply(u,'HASTE',{potency:1,count:1,immediate:true});
+      if(c.id===aimed.id)b.apply(u,'HASTE',{potency:1,immediate:true});
       if(c.id===rapid.id){
         if(extra.hitIndex===1||(usage?.speed??0)>=15)b.reserveKeyword(target,'VULNERABLE',1);
         if(extra.hitIndex===0&&(usage?.speed??0)>=15)b.reserveKeyword(target,'BURN',2);

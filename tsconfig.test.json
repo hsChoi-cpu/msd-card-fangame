@@ -15,12 +15,12 @@
   "include": [
     "src/types.ts",
     "src/engine.ts", "src/summons.ts", "src/v690-data.ts", "src/skadi-reaper.ts",
-    "src/heroes.ts",
+    "src/v610-data.ts","src/city.ts","src/heroes.ts",
     "src/xenia.ts",
     "src/whitney.ts",
     "src/expansion.ts",
     "src/ts-character.ts",
     "src/raid.ts",
-    "src/abaddon.ts"
+    "src/abaddon.ts","src/abraxas.ts","src/reha.ts"
   ]
 }

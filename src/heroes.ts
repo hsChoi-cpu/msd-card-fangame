@@ -58,7 +58,7 @@
     item.cast={turn:b.turn,trigger:sample(b,events),...rollKeyword(b)};
     const roll=item.cast;
     const types={ATTACK:'공격',GUARD:'방어',EVADE:'회피',COUNTER:'반격'};
-    const target=roll.target==='SELF'?owner:b.boss;
+    const target=roll.target==='SELF'?owner:owner.side==='ALLY'?b.boss:b.opponents(owner)[0]??owner;
     b.note(`${owner.name}: [${item.name}] 추첨 · ${types[item.type]} · 위력 ${item.power} · 소모 마력 ${item.manaCost} · [${triggers[roll.trigger]}] ${target.name}에게 ${b.keywordLabel(roll.keyword)} 위력 ${roll.potency}${roll.count===undefined?'':` · 횟수 ${roll.count}`}`);
   }
   const zeta:PlayableHero={
@@ -82,7 +82,7 @@
         if(item.id===evade.id&&event==='ON_EVADE_SUCCESS')b.reserveKeyword(owner,'ATTACK_UP',1);
         if(item.id===breath.id&&event==='ON_USE')b.executeEffectAction({action:'RESTORE_MANA',value:b.randint(1,3)},owner,owner);
         if(!item.randomCast)return;
-        const opponent=extra.attacker?.side==='ENEMY'?extra.attacker:target?.side==='ENEMY'?target:b.boss;
+        const opponent=extra.attacker&&extra.attacker.side!==owner.side?extra.attacker:target&&target.side!==owner.side?target:owner.side==='ALLY'?b.boss:b.opponents(owner)[0]??owner;
         if(event==='ON_USE'){
           const count=(castCounts.get(owner)??0)+1;
           castCounts.set(owner,count);
@@ -116,12 +116,13 @@
     [BALSAM]:{name:"에스플로시아 발사미나",aliases:["에스플로시아 발사미나", "폭발 봉선화"],tooltip:"피격 시, 50% 확률로 5의 추가 피해를 입음.",flavor:"\"피부에 뿌리를 내린 뒤, 외부의 충격에 반응하여 폭발하여 피해를 입힌다.\""}
   };
   const isFlower=(id:KeywordId)=>allyFlowers.includes(id)||enemyFlowers.includes(id);
-  const availableFlowers=(u:Combatant)=>(u.side==='ENEMY'?enemyFlowers:allyFlowers).filter(id=>!u.keywords[id]);
+  const availableFlowers=(b:HeroBattleContext,u:Combatant)=>(u.side!==(b.getUnit('yvonne')?.side??'ALLY')?enemyFlowers:allyFlowers).filter(id=>!u.keywords[id]);
   const flowerCount=(b:HeroBattleContext,u:Combatant)=>allyFlowers.filter(id=>b.kw(u,id)>0).length;
   function seed(b:HeroBattleContext,u:Combatant,amount:number):void{
     if(!u||u.hp<=0||!b.keywordActive(u,SEED))return;
-    if(!availableFlowers(u).length){b.note(`${u.name}: 꽃 3종 보유 · 씨앗 부여 제한`);return;}
+    if(!availableFlowers(b,u).length){b.note(`${u.name}: 꽃 3종 보유 · 씨앗 부여 제한`);return;}
     const before=b.kw(u,SEED);
+    if(before<5&&u.side===b.getUnit("yvonne")?.side)b.support?.(u,b.getUnit("yvonne"));
     u.keywords[SEED]={potency:Math.min(5,before+amount),count:null,sourceId:'yvonne'};
     if(before<5&&u.keywords[SEED].potency===5)b.note(`${u.name}: 씨앗 최대치 5 도달`);
   }
@@ -161,7 +162,7 @@
         }
         if(item.id===sow.id){
           if(event==='ON_USE'){
-            const eligible=b.friends(owner).filter(u=>u.hp>0&&availableFlowers(u).length);
+            const eligible=b.friends(owner).filter(u=>u.hp>0&&availableFlowers(b,u).length);
             const empty=eligible.filter(u=>!b.kw(u,SEED));
             if(eligible.length)seed(b,sample(b,empty.length?empty:eligible),2);
           }
@@ -207,11 +208,12 @@
       for(const unit of units)if(b.kw(unit,HEAL_FLOWER))b.auditEffect(owner,plantKeywords[HEAL_FLOWER].name,()=>heal(b,unit,4));
       if(owner.hp>0&&b.kw(owner,SEED))heal(b,owner,2);
       for(const unit of units)if(b.kw(unit,SEED))seed(b,unit,1);
-      const blooming=units.filter(unit=>b.kw(unit,SEED)===5&&availableFlowers(unit).length);
+      const blooming=units.filter(unit=>b.kw(unit,SEED)===5&&availableFlowers(b,unit).length);
       const reward=usedGrowth.delete(owner)&&blooming.length>0;
       for(const unit of blooming){
         delete unit.keywords[SEED];
-        const flower=sample(b,availableFlowers(unit));
+        const flower=sample(b,availableFlowers(b,unit));
+        if(unit.side===owner.side)b.support?.(unit,owner);
         unit.keywords[flower]={potency:1,count:null,sourceId:'yvonne'};
         b.note(`${unit.name}: ${plantKeywords[flower].name} 개화`);
         b.emit('FLOWER_BLOOMED',{ownerId:unit.id,keyword:flower});
@@ -230,7 +232,7 @@
     }
   };
   const added=root.Raid690??require('./skadi-reaper.js');
-  const registry={heroes:[zeta,yvonne,(root.Xenia??require('./xenia.js')).hero,(root.Whitney??require('./whitney.js')).hero,(root.RaidExpansion??require('./expansion.js')).veronica,(root.RaidExpansion??require('./expansion.js')).union,(root.TsCharacter??require('./ts-character.js')).hero,added.skadi,added.reaper],plants,triggers};
+  const registry={heroes:[zeta,yvonne,(root.Xenia??require('./xenia.js')).hero,(root.Whitney??require('./whitney.js')).hero,(root.RaidExpansion??require('./expansion.js')).veronica,(root.RaidExpansion??require('./expansion.js')).union,(root.TsCharacter??require('./ts-character.js')).hero,added.skadi,added.reaper,...(root.City??require("./city.js")).heroes],plants,triggers};
   if(typeof module!=='undefined'&&module.exports)module.exports=registry;
   root.PlayableHeroes=registry;
 })(typeof window!=='undefined'?window:globalThis);

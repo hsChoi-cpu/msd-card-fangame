@@ -3,12 +3,12 @@
   const ST='SKADI_STANCE', AIM='SKADI_AIM', MARK='SKADI_MARK';
   const SOUL='REAPER_SOUL', WILL='REAPER_WILL', DEL='REAPER_DELUSION';
   const limits={[ST]:1,[AIM]:4,[MARK]:1,[SOUL]:20,[WILL]:1,[DEL]:1};
-  const negative=new Set('ATTACK_DOWN DEFENSE_DOWN POWER_DOWN BIND VULNERABLE DAMAGE_DOWN BLEED BURN RUPTURE POISON CORROSION DISTRACTION MANA_BACKFLOW MANA_LEAK LOCKDOWN PARALYSIS INCAPACITATED'.split(' '));
+  const negative=new Set('IDEAL ATTACK_DOWN DEFENSE_DOWN POWER_DOWN BIND VULNERABLE DAMAGE_DOWN BLEED BURN RUPTURE POISON CORROSION DISTRACTION MANA_BACKFLOW MANA_LEAK LOCKDOWN PARALYSIS INCAPACITATED'.split(' '));
   const put=(u:Combatant,id:string,n:number,sourceId=u.id)=>{
     if(n<=0)delete u.keywords[id];
     else u.keywords[id]={potency:Math.min(limits[id],n),count:null,sourceId};
   };
-  const alone=(b:HeroBattleContext,u:Combatant)=>!b.allies.some(a=>a!==u&&a.hp>0);
+  const alone=(b:HeroBattleContext,u:Combatant)=>!b.allies.some(a=>a!==u&&a.hp>0&&a.side===u.side);
   const sniping=(b:HeroBattleContext,u:Combatant)=>u?.id==='skadi'&&b.kw(u,ST)>0;
   const family=[C.close.id,C.long.id,C.pierce.id];
   const switches=[C.ready.id,C.return.id];
@@ -62,7 +62,7 @@
       }
       sync(b,u);
       if(Object.entries(u.keywords).some(([k,v])=>negative.has(k)&&v.count!=null&&v.count!==v.potency)){
-        b.note('대칭 강박: 부정 키워드 위력·횟수 불일치 · 사고 분산 3');b.apply(u,'DISTRACTION',{potency:3});
+        (u as any).symmetryTurn=b.turn;b.note('대칭 강박: 부정 키워드 위력·횟수 불일치 · 사고 분산 3');b.apply(u,'DISTRACTION',{potency:3});
       }
     }
     for(const ally of b.allies)if(ally.hp>0&&b.kw(ally,WILL))b.apply(ally,'DAMAGE_UP',{potency:3});
@@ -73,7 +73,7 @@
     if(b.keywordActive(r,SOUL)&&b.friends(r).some(s=>spirits.some(d=>d.id===s.summon?.id)))b.apply(r,'DAMAGE_DOWN',{potency:1});
   }
   const skadi:PlayableHero={
-    id:'skadi',name:'스카디',role:'',symbol:'스',color:'#9bbcec',maxHp:115,maxMana:26,manaRegen:2,recoverAtEnd:true,speed:[2,6],
+    id:'skadi',name:'스카디',role:'',symbol:'◈',color:'#9bbcec',maxHp:115,maxMana:26,manaRegen:2,recoverAtEnd:true,speed:[2,6],
     deck:[C.close,C.close,C.close,C.burst,C.burst,C.multi,C.evade,C.evade,C.counter,C.focus],
     generatedCards:[C.long,C.pierce,C.ready,C.return],passives:passives.skadi,
     keywords:[ST,MARK,AIM,'BLEED','BREATH','BIND','ATTACK_DOWN','HASTE','DAMAGE_UP','DISTRACTION'],
@@ -177,7 +177,7 @@
     return '';
   }
   const reaper:PlayableHero={
-    id:'reaper',name:'리퍼',role:'',symbol:'리',color:'#c1a6dc',maxHp:104,maxMana:24,manaRegen:0,recoverAtEnd:true,speed:[1,6],
+    id:'reaper',name:'리퍼',role:'',symbol:'◈',color:'#c1a6dc',maxHp:104,maxMana:24,manaRegen:0,recoverAtEnd:true,speed:[1,6],
     deck:[C.summon,C.summon,C.touch,C.touch,C.harvest,C.harvest,C.dirge,C.prayer,C.split,C.split],
     passives:passives.reaper,generatedCards:[C.final],
     keywords:[SOUL,WILL,DEL,'DEFENSE_DOWN','VULNERABLE','BIND','SHIELD','DAMAGE_DOWN','DAMAGE_UP','POWER_UP','HASTE','PARALYSIS','POWER_DOWN','LOCKDOWN'],
@@ -238,7 +238,7 @@
       if(b.kw(r,SOUL)<5){b.note('회상 · 혼령 부족으로 사망 유예 불가');return false;}
       soul(b,r,-5,'회상 → '+u.name);u.hp=1;b.restoreMana(u,u.maxMana);
     }
-    put(u,WILL,1,r.id);
+    put(u,WILL,1,r.id);b.support?.(u,r);
     u.will={turn:b.turn,reason:u===r?'온기':'회상',sourceId:r.id};
     b.note(u.name+' 의지 · '+u.will.reason+' 사망 유예 · '+(b.turn+1)+'턴 종료 예정');
     return true;

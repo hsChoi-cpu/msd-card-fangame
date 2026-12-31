@@ -1115,3 +1115,182 @@ body.battle-active .has-front .body-target {background:#182136c9;color:#edf2ff;z
 body.battle-active .has-front .arena-heading {color:#19314b;opacity:1}
 body.battle-active .front-line .direct-target:hover { background:#ab4559; }
 body.battle-active .has-front .unit-keywords .keyword {line-height:1.05;}
+
+/* V6.9.1 · combat tokens and report index */
+.unit-report-tabs,.collection-detail-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.unit-report-tabs button,.collection-detail-tabs button{font-size:clamp(11px,.9vw,14px);padding:7px 2px}
+.unit-report-tabs [hidden]{display:none}
+.sheet,details:has(>.sheet){background:#ffffff3b;border:1px solid #715b4636;border-radius:6px;margin:5px 0;padding:8px;display:flow-root}
+summary{cursor:pointer;font-weight:700;padding:5px}
+.sheet summary img{width:64px;height:64px;vertical-align:middle;margin-right:12px}
+.sheet .key-art{float:right;width:96px;height:96px}
+.sheet .unit-art{float:right;width:125px;height:125px;object-fit:contain}
+.key-detail{white-space:pre-wrap;padding:10px;line-height:1.65}
+.activation,.kind{display:inline-block;font-size:11px;font-weight:700;padding:2px 5px;margin:3px;border-radius:3px;background:#7773}
+.activation.on{color:#104c3c;background:#79caa87a}
+.relation{margin:6px 0;font-size:12px;line-height:1.6}
+.ref-good{color:#8bdafa}.ref-bad{color:#ff9393}.ref-card{color:#d5bdff}.ref-summon{color:#74ead9}.ref-passive{color:#b7ea89}.ref-unique{color:#ffda78}
+.unit-report .ref-good{color:#006592}.unit-report .ref-bad{color:#a02132}.unit-report .ref-card{color:#643b99}.unit-report .ref-summon{color:#00675e}.unit-report .ref-passive{color:#426313}.unit-report .ref-unique{color:#865407}
+.report-keyword-popover{z-index:99999}
+.report-keyword-heading img{width:64px;height:64px}
+mark{background:#ffda80;color:#1b2536;border-radius:3px}
+.battle-hero .battle-unit-vitals{max-width:212px}
+.battle-unit-vitals{container-type:inline-size;grid-template-rows:13px auto}
+.battle-unit-vitals .unit-keywords{--size:min(32px,calc(100cqw / var(--cols) * .89));display:grid;grid-template-columns:repeat(var(--cols),var(--size));gap:calc(var(--size) / 8);overflow:visible;min-height:25px;max-height:none}
+.unit-keywords .muted{grid-column:1/-1;white-space:nowrap;justify-self:center}
+.token{position:relative;display:inline-grid;place-items:center;vertical-align:middle;width:var(--size,32px);height:var(--size,32px);font-weight:800;line-height:1;color:white;cursor:help;text-shadow:1px 1px 1px black,-1px -1px 1px black}
+.token img{width:100%;height:100%;object-fit:contain;position:absolute;inset:0}
+.token:has(img) .fallback{display:none}
+.token .fallback{font-size:9px;overflow-wrap:anywhere}
+.token.inactive{filter:grayscale(1);opacity:.66}
+.token :is(b,i,em){position:absolute;bottom:0;font:900 min(13px,calc(var(--size,32px)*.44))/1 Arial;color:white;paint-order:stroke fill;-webkit-text-stroke:2.6px #070813}
+.token b{left:0}.token i{right:0;color:#ffdf40}.token em{right:0;font-size:min(13px,calc(var(--size,32px)*.46),calc(var(--size,32px)*1.57/var(--digits)))}
+.more{background:#172339e8;border-radius:5px;font-size:min(12px,calc(var(--size)*.46))}
+.token-list{position:fixed;z-index:99997;width:min(235px,90vw);max-height:40vh;overflow:auto;border-radius:8px;padding:8px;background:#162338;border:1px solid #758199}
+.token-list .token{margin:2px}
+body.battle-active .has-front .front-line{transform:translateY(8%);justify-content:space-evenly}
+body.battle-active .front-line .battle-unit-vitals{grid-template-rows:12px auto;max-width:100%}
+body.battle-active .front-line .unit-keywords{--size:min(32px,calc(100cqw / var(--cols) * .89),calc(10dvh / var(--rows)));min-height:0;max-height:none}
+body.battle-active .front-line .hero-body:has(img){min-height:0;height:clamp(20px,calc(89cqh / var(--rows) - 104px),12dvh);padding:0}
+body.battle-active .front-line .summon-unit[data-kind=scent] .hero-body{overflow:hidden;height:min(4.6dvh,calc(16cqh / var(--rows)))}
+[data-kind=scent] .unit-sprite-image{position:absolute;bottom:0;left:0;height:365%;object-position:center bottom}
+body.battle-active #bossSprite.harpy{height:min(18dvh,172px);width:min(100%,200px);padding:0}
+body.battle-active .front-line[data-count="4"]{transform:translateY(3%)}
+body.battle-active .front-line[data-count="4"] .unit-keywords{--size:min(16px,calc(100cqw / var(--cols) * .89))}
+body.battle-active .front-line .unit-keywords:has(.token:nth-child(7)){--size:min(17px,calc(100cqw / 6 * .89))}
+body.battle-active .front-line .direct-target{z-index:7}
+@media(max-height:800px){
+ body.battle-active .front-line:is([data-count="3"],[data-count="4"]){--action-slot-size:21px}
+ body.battle-active .front-line:is([data-count="3"],[data-count="4"]) .hex-speed{height:15px}
+ body.battle-active .front-line[data-count="4"] .unit-keywords{--size:12px}
+ body.battle-active .battle-hero .unit-keywords:has(.token:nth-child(7)){--size:min(22px,14cqw)}
+}
+/* Keep ground-level clouds on the road. */
+body.battle-active #enemyFront:has([data-kind=scent]):not(:has([data-kind]:not([data-kind=scent]))) {
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;align-content:end;
+ transform:translateY(0);padding-bottom:3dvh;
+}
+#enemyFront[data-count="3"] [data-kind=scent]:first-child,
+#enemyFront[data-count="1"] [data-kind=scent]{grid-column:1/-1}
+body.battle-active #enemyFront .summon-unit[data-kind=scent] .direct-target{right:0;top:0}
+body.battle-active #enemyFront .summon-unit[data-kind=scent] .unit-keywords{--size:min(22px,calc(89cqw / var(--cols)))}
+body.battle-active #enemyFront[data-count="2"]:has([data-kind=scent]){--action-slot-size:26px}
+body.battle-active #enemyFront[data-count="3"]:has([data-kind=scent]){transform:translateY(8%)}
+body.battle-active #enemyFront[data-count="3"] .summon-unit[data-kind=scent] .unit-keywords:has(.token:nth-child(7)){--size:min(13px,14.8cqw)}
+body.battle-active #allyFront[data-count="2"]:has([data-kind=archer]):has([data-kind=soldier]){
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:end;gap:4px;
+ padding-bottom:5dvh;--action-slot-size:min(4.4dvh,40px)
+}
+body.battle-active #allyFront[data-count="2"]:has([data-kind=archer]) [data-kind=archer]{transform:translateY(-3dvh)}
+
+/* V6.9.2 · The keyword paragraph must not split text and links into grid items. */
+.effect-copy.key-detail { display:block; text-align:left; white-space:pre-wrap; overflow-wrap:anywhere }
+.report-keyword-link { display:inline; width:auto; min-width:0; max-width:100%; margin:0; white-space:normal; text-align:inherit; vertical-align:baseline; overflow-wrap:anywhere }
+.report-passives {display:block}
+.report-passives .passive-entry {border:0;background:none;padding:0}
+.passive-entry > .effect-copy,.unit-report .passive-entry > .effect-copy {margin-top:6px}
+.passive-entry + .passive-entry,.summon-group,.summon-move + .summon-move {
+ clear:both;margin-top:16px;padding-top:16px;border-top:1px solid #42536d
+}
+.unit-report :is(.passive-entry + .passive-entry,.summon-group,.summon-move + .summon-move){border-color:#b7a68b}
+.summon-group h3{margin:0 0 12px}
+.summon-move h4{margin:0 0 6px}
+.summon-move img{max-width:100%;object-fit:contain}
+.summon-move .effect-copy{margin-top:6px}
+
+/* V6.10.0 · Atelier and the rider's advice */
+.unit-report-tabs:has([data-report-tab="gallery"]:not([hidden])),.collection-detail-tabs:has([data-collection-tab="gallery"]){grid-template-columns:repeat(7,minmax(0,1fr))}
+.paint-icon{width:24px;height:24px;vertical-align:middle;object-fit:contain}
+#atelier:not([hidden]),#atelier>span{display:flex;align-items:center;justify-content:center;gap:clamp(3px,.6vw,9px)}
+#atelier{font-size:clamp(10px,.95vw,14px);font-weight:700;color:#f6eed5;background:#0a1222ee;pointer-events:auto;border-radius:7px}
+#atelier .low{opacity:.65;filter:saturate(.48)}
+#atelier button{padding:4px 10px;font:inherit}
+#atelier .blank{font-style:normal;color:#a2adc0}
+.canvas-strip{cursor:help;border-inline:1px solid #67728a;padding-inline:7px}
+.canvas-strip aside{display:none;pointer-events:none;position:fixed;bottom:35vh;left:50%;transform:translateX(-50%);background:#101728f7;border:1px solid #cbb276;color:#e4eaff;box-shadow:0 8px 28px #0009;border-radius:9px;padding:13px;line-height:1.9;z-index:999;max-width:88vw;max-height:68vh;overflow:auto}
+.canvas-strip:hover aside,.canvas-strip:focus-within aside{display:block}
+.canvas-strip aside strong,.canvas-strip aside>b{color:#efce86}
+.artworks .possible{box-shadow:inset 3px 0 #e5b956}
+.artworks .possible summary:after{content:" · 조합 가능";color:#96630e;font-size:.82em}
+.artworks p b,#reportKeywordDefinition b,.key-detail b{background:#121b30;padding:1px 4px;border-radius:4px}
+body.battle-active .hand-panel .hand-card.advised,.intent.advised{outline:2px solid #ffd447;box-shadow:0 0 11px #ffca3dcc}
+.hand-card.advised:after{content:"";position:absolute;bottom:3px;right:4px;width:25px;height:25px;border-radius:50%;background:#ffdf81 var(--horse-art) center/contain no-repeat;pointer-events:none}
+body.battle-active .hand-panel:has(#atelier:not([hidden])) .hand-grid{padding-top:10px;margin-top:0}
+
+/* V6.10.1 — restore input on the scrollable row inside the overlay. */
+body.battle-active .hand-panel .hand-grid {
+  pointer-events: auto;
+  overflow-x: auto;
+  touch-action: auto;
+  scrollbar-color: #91aace #17253b;
+}
+#atelier .paint-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 3.2em;
+  padding: 3px;
+  border-radius: 4px;
+  background: #050c18;
+}
+#atelier .paint-cell::before {
+  content: "";
+  width: .8em;
+  height: .8em;
+  border: 1px solid var(--paint,#66738a);
+  background: var(--paint,transparent);
+  border-radius: 2px;
+}
+@media (max-width: 640px) {
+  #atelier .paint-cell { gap: 2px; padding: 1px; }
+  #atelier .paint-icon { width: 16px; height: 16px; }
+  #atelier button { padding-inline: 4px; }
+  #atelier .canvas-strip { padding-inline: 2px; }
+}
+
+/* V6.11.0 · One scale for health, mount and shield. */
+.unit-health-bar {display:flex;align-items:stretch;justify-content:flex-start}
+.unit-health-bar .unit-health-fill {position:static;flex:none;transition:width .18s ease}
+.unit-health-fill.mount {background:#f2f2f2}
+.unit-health-fill.barrier {background:#469eff}
+.unit-health-value {position:absolute;inset:0;display:grid;place-items:center;text-shadow:0 1px 2px #000,1px 0 2px #000,-1px 0 2px #000}
+.report-resource .unit-health-bar{height:10px;grid-column:1/-1;width:100%}
+#troupe:empty{display:none}
+body.battle-active .battle-arena:has(#troupe:not(:empty)){grid-template-columns:minmax(0,1.3fr) 14px minmax(0,.78fr) minmax(0,1fr)}
+body.battle-active .battle-arena.has-front:has(#troupe:not(:empty)){grid-template-columns:1.15fr .53fr 10px .53fr .87fr 1fr}
+body.battle-active .battle-arena:has(#troupe article:nth-child(2)){--action-slot-size:min(4.2vw,6dvh)}
+#troupe .battle-hero{position:relative;--unit-depth:2}
+#troupe .direct-target{position:absolute;right:0;top:35%;z-index:6;padding:2px}
+#troupe img.unit-sprite-image,#enemyFront .summon-unit:not([data-kind=scent]) img.unit-sprite-image{scale:-1 1;filter:drop-shadow(0 0 4px #ae63ff) drop-shadow(0 0 1px #f4dcff)}
+#troupe .battle-unit-vitals.bound{grid-template-rows:auto 13px auto}
+.wake{text-align:center;background:#1a0e30ee;color:#f1ddff;font-size:clamp(10px,.82vw,13px);font-weight:bold;padding:3px;border:1px solid #af78dd;border-radius:6px}
+.wake progress{display:block;width:100%;height:6px;accent-color:#be79ff}
+.token[data-token=HYPNOSIS]:not(:is([data-value="1"],[data-value="2"],[data-value="3"])){filter:drop-shadow(0 0 4px #ae5aff)}
+.token[data-token=HYPNOSIS]:is([data-value="8"],[data-value="9"],[data-value="10"]){animation:hyp-glow 1.2s infinite alternate}
+@keyframes hyp-glow{to{filter:drop-shadow(0 0 9px #b03cff) brightness(1.45)}}
+.pending-watch{position:absolute;bottom:calc(100% + min(11dvh,100px));right:0;pointer-events:none}
+.pending-watch img,.stage-card img{height:42px;filter:drop-shadow(0 0 7px #af4dff);transform-origin:center top;animation:swing .5s infinite alternate ease-in-out}
+@keyframes swing{from{transform:rotate(-26deg)}to{transform:rotate(26deg)}}
+#battleArena.showtime :is(.hero-slots,.battle-intents,.direct-target){visibility:hidden}
+.stage-focus{filter:drop-shadow(0 0 10px #cf8aff)}
+.stage-card{position:absolute;z-index:70;transform:translateX(-50%);width:230px;background:linear-gradient(155deg,#412a55,#141325);color:#faf3ff;text-align:center;border:1px solid #e5c588;border-radius:9px;padding:10px;box-shadow:0 6px 20px #15072b99;animation:card-glint .65s ease}
+.stage-card>*{display:block;margin:3px auto}
+.stage-card strong{color:#ffe19b}
+.stage-card small{white-space:pre-line}
+@keyframes card-glint{50%{filter:brightness(1.8)}}
+@media(prefers-reduced-motion:reduce){.pending-watch img,.token[data-token=HYPNOSIS]{animation:none!important}}
+
+/* Independent footprints. Each column stays at its normal scale. */
+body.battle-active .battle-arena.has-front .front-line{position:relative;overflow:visible;--action-slot-size:min(4.5dvh,38px)}
+#battleArena .front-line .summon-unit{position:absolute;translate:-50% -50%;margin:0;overflow:visible;max-height:42cqh}
+body.battle-active #battleArena .front-line .hero-body:has(img){height:min(12dvh,103px);width:min(100%,112px);max-height:none;overflow:visible}
+#battleArena .front-line .summon-unit .hero-body img{width:auto;height:100%;position:absolute;left:50%;bottom:0;translate:-50% 0;max-width:none;pointer-events:none}
+body.battle-active #battleArena .front-line .summon-unit[data-kind=scent] .hero-body{height:4.6dvh;overflow:hidden}
+#battleArena .front-line [data-kind=scent] .hero-body img{height:365%;width:100%}
+body.battle-active #battleArena .front-line .summon-unit[data-kind=bird] .hero-body{height:min(6.2dvh,59px);overflow:hidden}
+#battleArena .front-line [data-kind=bird] .hero-body img{height:580%;bottom:-13%}
+#battleArena .front-line .hero-slots{position:relative;z-index:6}
+#battleArena .front-line .summon-unit:focus-within,#battleArena .front-line .summon-unit:hover{z-index:8}
+#battleArena .front-line .summon-unit .unit-health-value{font-size:9px}
+@media(max-height:770px){#battleArena .front-line .summon-unit{--action-slot-size:23px}#battleArena .front-line .hex-speed{height:15px}}

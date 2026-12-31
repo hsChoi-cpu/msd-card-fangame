@@ -136,7 +136,8 @@ export async function playBattleFrames(frames:BattlePlaybackFrame[],ui:PlaybackE
     if(event.type==='EVADE_FAIL')float(event.ownerId,'회피 실패','status',-3);
     if(event.type==='HIT_NEGATED')hitEffect(event.targetId,'negated',event.source==='XENIA_LUCK'?'천운':'가호');
     if(event.type==='BURN_TRIGGERED')float(event.targetId,'화상 '+event.power,'damage',-3);
-    if(changes.length||visibleHit)await pause(260,signal);
+    if(event.type==='CANVAS_COMPLETE')await pause(450,signal);
+    else if(changes.length||visibleHit)await pause(260,signal);
   }
   async function playAction(action:BattlePlaybackFrame[]) {
     const clash=action.find(frame=>frame.event.type==='CLASH')?.event;

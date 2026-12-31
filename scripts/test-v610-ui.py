@@ -1,0 +1,87 @@
+"""Optional Chromium UI regression. Serve dist at http://127.0.0.1:5018/.
+Only the isolated Playwright page uses seeded RNG and a synthetic enemy front line.
+"""
+from playwright.sync_api import sync_playwright
+import os
+with sync_playwright() as p:
+ browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--disable-gpu'])
+ page=browser.new_page(viewport={'width':1440,'height':900})
+ page.set_default_timeout(3500)
+ errs=[]
+ page.on('pageerror',lambda e:errs.append(str(e)))
+ page.on('console',lambda msg: print(msg.text) if msg.type=='error' else None)
+ page.add_init_script("""Object.defineProperty(window,'RaidEngine',{set(value){
+   const Battle=value.RaidBattle;
+   value.RaidBattle=class extends Battle{constructor(r,opt){super(()=>.72, opt);window.g=this;}};
+   this.engine=value;
+ },get(){return this.engine}})""")
+ page.goto('http://127.0.0.1:5018/')
+ e=page.evaluate
+ c=page.click
+ try:
+  c('#openCollection');c('[data-detail="ousia"]');c('[data-collection-tab="gallery"]')
+  assert page.locator('.artworks details').count()==10
+  c('[data-collection-tab="deck"]');assert page.locator('#collectionDetailTab .detail-card').count()==7
+  c('#closeCharacterDetail')
+  def train(id):
+   c('#openTraining');c('[data-training-hero="'+id+'"]')
+   page.wait_for_selector('[data-unit="'+id+'"] img')
+  train('quixote')
+  assert 'mounted' in page.get_attribute('[data-unit="quixote"] img','src')
+  c('[data-unit="quixote"]');assert '40/40' in page.inner_text('#unitReportVitals')
+  c('[data-report-tab="summons"]');assert '뒷발차기' in page.inner_text('#unitReportBody')
+  page.keyboard.press('Escape')
+  c('.hand-card:has-text("가라!")')
+  assert 'mounted' not in page.get_attribute('[data-unit="quixote"] img','src')
+  assert page.locator('[data-kind="rocinante"]').count()==1
+  print('rider passed')
+  page.reload();c('#openCollection');train('ousia')
+  page.hover('.canvas-strip');assert page.locator('.canvas-strip aside div').count()==10
+  c('#galleryButton');assert page.locator('#unitReportBody .artworks details').count()==10
+  page.keyboard.press('Escape')
+  e("""()=>{let o=g.allies[0];o.canvas=[0,1];for(let k of City.colors)o.keywords[k].potency=6;
+  o.hand=[];for(let c of ['red','blue','yellow','repaint'])g.createCard(o,CityData.cards[c])}""")
+  c('[data-slot^="ousia"]')
+  assert page.locator('.canvas-strip aside div').count()==3
+  assert '절규' in page.get_attribute('.hand-card:has-text("붉은 붓질")','title')
+  c('.hand-card:has-text("덧칠하기")');c('#cancelSpecialTarget')
+  assert e('g.allies[0].canvas')==[0,1] and e('g.allies[0].mana')==28
+  c('.hand-card:has-text("덧칠하기")');c('[data-special-target="PAINT_YELLOW"]')
+  assert e('g.allies[0].canvas')==[0,2] and e('g.allies[0].mana')==27
+  c('[data-token="CANVAS"]');assert '황색' in page.inner_text('#reportKeywordDefinition')
+  assert page.locator('.paint-cell').all_text_contents()==['적색','황색','빈칸']
+  # Scroll an overflowing hand in both directions, then equip the final card.
+  e("""()=>{let o=g.allies[0];o.hand=[];o.canvas=[0,2];
+    for(let i=0;i<15;i++)g.createCard(o,CityData.cards[i===14?'blue':'red'])}""")
+  c('[data-slot^="ousia"]')
+  page.locator('.hand-card .card-title').first.hover()
+  assert e("getComputedStyle(hand).pointerEvents==='auto' && hand.scrollWidth>hand.clientWidth")
+  page.mouse.wheel(0,10000)
+  page.wait_for_function('hand.scrollLeft+hand.clientWidth>=hand.scrollWidth-1')
+  page.mouse.wheel(0,-10000)
+  page.wait_for_function('hand.scrollLeft===0')
+  page.mouse.wheel(10000,0)
+  page.wait_for_function('hand.scrollLeft+hand.clientWidth>=hand.scrollWidth-1')
+  page.locator('.hand-card').last.click()
+  assert e('hand.scrollLeft>0')
+  print('hand passed')
+  # Verify the strip changes before playback ends.
+  e("""()=>{window.updates=[];new MutationObserver(()=>{
+    updates.push([document.querySelector('#battleArena').classList.contains('playing-turn'),
+      ...Array.from(document.querySelectorAll('.paint-cell'),s=>s.textContent)])
+  }).observe(document.querySelector('#atelier'),{childList:true,subtree:true})}""")
+  c('#execute')
+  page.wait_for_function("updates.some(a=>a[0]&&a.slice(1).join()==='적색,황색,청색')",timeout=10000)
+  page.wait_for_function("updates.some(a=>a.slice(1).join()==='빈칸,빈칸,빈칸')",timeout=10000)
+  print('atelier passed')
+  page.reload();c('#openCollection');train('pavel')
+  assert page.locator('[data-token="CONCEALED_NEEDLE"]').count()==1
+  page.reload();c("#openCollection");c("#openTraining");c("[data-training-trio]")
+  assert e("g.partyIds")==["quixote","pavel","ousia"]
+  c("[data-slot^=ousia]");page.wait_for_selector("#galleryButton")
+  c("[data-slot^=pavel]");assert not page.is_visible("#galleryButton")
+  assert not errs,errs
+  print('Pavel passed, no page errors')
+ finally:
+  print(errs)
+  browser.close()

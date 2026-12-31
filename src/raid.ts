@@ -19,7 +19,7 @@ interface RaidProgress {
   const difficulties: readonly RaidDifficulty[] = ['OMEN', 'CALAMITY', 'OBLIVION'];
   // Each entry corresponds to one position, starting at 1 o'clock.
   const bosses: (RaidBossEntry | null)[] = [
-    root.AbaddonRaid ?? null, (root.RaidExpansion??(typeof module!=='undefined'?require('./expansion.js'):null))?.entry??null, null, null, null, null, null, null, null, null, null, null
+    root.AbaddonRaid ?? null, (root.RaidExpansion??(typeof module!=='undefined'?require('./expansion.js'):null))?.entry??null, (root.Abraxas??(typeof module!=='undefined'?require('./abraxas.js'):null))?.entry??null, (root.Reha??(typeof module!=='undefined'?require('./reha.js'):null))?.entry??null, null, null, null, null, null, null, null, null
   ];
   // Raid selection and progression share the same zero-based boss position.
   const partyLimits: readonly Readonly<Record<RaidDifficulty,number>>[] = [
@@ -94,7 +94,7 @@ interface RaidProgress {
   }
 
   function isHeroUnlocked(progress:RaidProgress,id:string):boolean {
-    return bosses.some((boss,index)=>boss?.encounters.OMEN?.fixedParty?.includes(id)&&isCleared(progress,index,'OMEN'));
+    return ['quixote','pavel','ousia'].includes(id)||bosses.some((boss,index)=>boss?.encounters.OMEN?.fixedParty?.includes(id)&&isCleared(progress,index,'OMEN'));
   }
 
   const api = {isHeroUnlocked,difficulties, bosses, regularClearCount, partyLimit, readProgress, isUnlocked, isCleared, recordClear};

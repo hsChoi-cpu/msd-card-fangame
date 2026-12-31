@@ -157,6 +157,7 @@
   }
 
   const encounter:BossEncounter = {
+    copyPreviewState(from,to){states.set(to,{...states.get(from),devourBonuses:new WeakMap()});},
     fixedParty:['zeta','yvonne','xenia'],
     name:'아바돈',maxHp:559,speed:[2,5],moves:[...normalMoves,eat,devour],
     passives:[beelzebub,starving,letMeEat],resources,onEffect,

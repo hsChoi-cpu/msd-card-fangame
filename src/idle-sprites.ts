@@ -1,6 +1,18 @@
 // Copy art into public/assets/characters/idle/ and set the path here.
 // Paths start at public/ and stay relative so GitHub Pages subpaths work.
 export const bundledIdleSprites: Readonly<Record<string, string>> = {
+  "bird":"assets/characters/idle/bird.png",
+  "ousia":"assets/characters/idle/ousia.png",
+  "pavel":"assets/characters/idle/pavel.png",
+  "rocinante":"assets/characters/idle/rocinante.png",
+  "quixote-mounted":"assets/characters/idle/quixote-mounted.png",
+  "quixote":"assets/characters/idle/quixote.png",
+  'skadi': 'assets/characters/idle/skadi-idle.png',
+  'reaper': 'assets/characters/idle/reaper-idle.png',
+  'archer': 'assets/characters/idle/archer-idle.png',
+  'soldier': 'assets/characters/idle/soldier-idle.webp',
+  'raid-3': 'assets/characters/idle/abraxas-idle.png',
+  'scent': 'assets/characters/idle/scent-idle.png',
   zeta: 'assets/characters/idle/zeta-idle.webp',
   yvonne: 'assets/characters/idle/yvonne-idle.webp',
   xenia: 'assets/characters/idle/xenia-idle.webp',

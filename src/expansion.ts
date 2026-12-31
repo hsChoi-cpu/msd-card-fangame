@@ -135,7 +135,7 @@
   const protectedKeyword=(id:string)=>Object.prototype.hasOwnProperty.call(keywordIds,id)&&id!==inactive;
   const sealedPassives=new Set(['skadi-vision','skadi-support','reaper-spirit','reaper-warmth','reaper-memory','zeta-random-cast','zeta-pause','yvonne-botanical','yvonne-contemplation','yvonne-gardening',
     'xenia-luck','xenia-sacred-fire','xenia-blue-flame','whitney-augmentation','whitney-follow-up','veronica-shield','union-shooting','ts-acceleration','ts-peacemaker','ts-loathing']);
-  const passiveSealed=(u:Combatant,c:CardDefinition)=>sealed(u)&&sealedPassives.has(c.id);
+  const passiveSealed=(u:Combatant,c:CardDefinition)=>sealed(u)&&(sealedPassives.has(c.id)||/^(quixote|ousia|pavel)-passive-/.test(c.id));
   const put=(u:Combatant,id:string,potency:number,sourceId=u.id)=>{
     u.keywords[id]={potency,count:null,sourceId};
   };
@@ -157,7 +157,7 @@
     if(!state){state={tried:false,succeeded:false,spearUsed:false,furyNext:false,mourn:false};edenStates.set(u,state);}
     return state;
   };
-  const holder=(b:BossBattleContext,id:string)=>b.units().find((u:Combatant)=>u.side==='ALLY'&&u.keywords[id]) as Combatant|undefined;
+  const holder=(b:BossBattleContext,id:string)=>b.units().find((u:Combatant)=>(id!==chain||u.side==='ALLY')&&u.keywords[id]) as Combatant|undefined;
   const marked=(b:HeroBattleContext,u:Combatant)=>b.kw(u,attach)>0||b.kw(u,obsess)>0;
   const hasMark=(u:Combatant)=>raw(u,attach)>0||raw(u,obsess)>0;
   function keywordActive(b:HeroBattleContext,u:Combatant,id:string):boolean {
@@ -167,8 +167,8 @@
   }
   function transfer(b:HeroBattleContext,u:Combatant,target:Combatant):void {
     const old=holder(b,golden);
-    for(const ally of b.units().filter(a=>a.side==='ALLY'))delete ally.keywords[golden];
-    put(target,golden,1,u.id);
+    for(const ally of b.units())delete ally.keywords[golden];
+    put(target,golden,1,u.id);b.support?.(target,u);
     let changed=0;
     for(const c of [...u.deck,...u.hand,...u.discard,...u.exhaust]){
       if((c.id===pass.id&&target!==u)||(c.id===recall.id&&target===u)){
@@ -179,12 +179,12 @@
   }
   function markWard(b:HeroBattleContext,u:Combatant,target:Combatant):void {
     const old=holder(b,ward);
-    for(const ally of b.units().filter(a=>a.side==='ALLY'))delete ally.keywords[ward];
-    put(target,ward,1,u.id);
+    for(const ally of b.units())delete ally.keywords[ward];
+    put(target,ward,1,u.id);b.support?.(target,u);
     if(old!==target)b.note(`${u.name}: [호위] 보호 대상 ${old?.name??'없음'} → ${target.name}`);
   }
   const interceptsWard=(b:HeroBattleContext,u:Combatant,intent?:BossIntent)=>u.id==='veronica'&&!!intent&&
-    intent.targetId!==u.id&&!!b.getUnit(intent.targetId)&&b.kw(b.getUnit(intent.targetId),ward)>0;
+    intent.targetId!==u.id&&b.getUnit(intent.targetId)?.side===u.side&&b.kw(b.getUnit(intent.targetId),ward)>0;
   const cardCost=(b:HeroBattleContext,u:Combatant,c:CardDefinition,intent?:BossIntent)=>c.id===support.id&&interceptsWard(b,u,intent)?-1:0;
   const cardPower=(b:HeroBattleContext,u:Combatant,c:CardDefinition,target?:Combatant,intent?:BossIntent)=>{
     if(c.id===bash.id&&b.kw(u,golden))return 2;
@@ -252,7 +252,7 @@
     }
     if(raw(u,golden)&&u.id!=='veronica'&&b.getUnit('veronica')?.hp>0)b.note(`${u.name}: 사망 · 황금의 방패 반환 예약`);
     if(u.id==='veronica'){
-      for(const ally of b.units().filter(a=>a.side==='ALLY')){delete ally.keywords[golden];delete ally.keywords[ward];}
+      for(const ally of b.units()){delete ally.keywords[golden];delete ally.keywords[ward];}
     }else if(raw(u,ward)){
       delete u.keywords[ward];
       const knight=b.getUnit('veronica');
@@ -268,7 +268,7 @@
 
   function splitDamage(b:HeroBattleContext,source:Combatant,target:Combatant,damage:number):number{
     const v=b.getUnit('veronica');
-    if(v?.hp>0&&target!==v&&source.side==='ENEMY'&&target.side==='ALLY'&&target.hp*2<target.maxHp&&damage>0){
+    if(v?.hp>0&&target!==v&&source.side!==v.side&&target.side===v.side&&target.hp*2<target.maxHp&&damage>0){
       const own=Math.floor(damage/2);
       b.note(`${v.name}: [노블레스 오블리주] ${target.name}의 최종 피해량 ${damage} 분담 · ${target.name} ${own} / ${v.name} ${damage-own}`);
       b.dealEffectDamage(source,v,damage-own,{exact:true,noShare:true,kind:'SHARED',label:'노블레스 오블리주 · 분담 피해'});
@@ -328,6 +328,7 @@
       }
       const bearer=holder(b,golden);
       if(bearer?.hp>0&&b.kw(bearer,golden)){
+        b.support?.(bearer,v);
         b.apply(bearer,'PROTECTION',{potency:bearer===v?3:1});
         b.apply(bearer,bearer===v?'HASTE':'BIND',{potency:bearer===v?2:1,immediate:true});
         b.apply(bearer,bearer===v?'DEFENSE_UP':'SHIELD',{potency:bearer===v?1:20});
@@ -504,7 +505,7 @@
     b.note(`${u.name}: [슈팅 스타] ${target.name} · ${card.name}${target.hp<=0?' 추가 공격 취소 · 대상 사망':` 추가 공격 · 비용 ${b.manaCost(u,card)} / 보유 마력 ${u.mana}`}`);
     b.auditEffect(u,'슈팅 스타',()=>b.executeEffectAction({action:'HEAL',value:card===meteor?2:1},u,u));
     const cost=b.manaCost(u,card);
-    if(target.hp>0&&!incapacitated(u)&&b.payCard(u,card,cost))
+    if(target.hp>0&&target.side!==u.side&&!incapacitated(u)&&b.payCard(u,card,cost))
       b.executeAdditionalAttack(u,target,card,card===small?cost:undefined);
   }
   function bossEffect(b:HeroBattleContext,c:CardDefinition,t:EffectTrigger,target:Combatant,x:any){
@@ -554,6 +555,7 @@
     }
   }
   const encounter:BossEncounter={
+    copyPreviewState(from,to){edenStates.set(to,{...edenStates.get(from)});},
     name:'에덴',maxHp:768,speed:[1,5],symbol:'◈',fixedParty,
     sprite:'assets/characters/idle/eden-idle.webp',portrait:'assets/characters/idle/eden-idle.webp',
     moves:[red,begin,pierce,ambush,sweep,spear,fury],

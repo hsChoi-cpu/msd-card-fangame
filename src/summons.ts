@@ -12,6 +12,7 @@ interface FrontLineController {
   type Booking={owner:Combatant;def:SummonDefinition};
   class FrontLines implements FrontLineController {
     roster:Combatant[]=[];
+    private serial=0;
     pending:Booking[]=[];
     constructor(private b:FieldContext){}
     can(owner:Combatant,def:SummonDefinition){
@@ -19,6 +20,8 @@ interface FrontLineController {
         ...this.roster.filter(u=>u.hp>0&&u.side===owner.side).map(u=>u.summon.id),
         ...this.pending.filter(p=>p.owner.side===owner.side).map(p=>p.def.id)
       ];
+      if(owner.side==='ENEMY'&&root.Abraxas?.active(this.b))
+        types.push(...Array(root.Abraxas.state(this.b).pending).fill('scent'));
       return owner.hp>0&&def.cards.length>0&&types.length<4&&types.filter(id=>id===def.id).length<(def.limit??4);
     }
     reserve(owner:Combatant,def:SummonDefinition){
@@ -30,7 +33,7 @@ interface FrontLineController {
     spawn(owner:Combatant,def:SummonDefinition,booked=false){
       if(!booked&&!this.can(owner,def))return;
       const u:Combatant={
-        id:'summon-'+(this.roster.length+1),name:def.name,side:owner.side,summon:def,summonerId:owner.id,
+        id:'summon-'+(++this.serial),name:def.name,side:owner.side,summon:def,summonerId:owner.id,
         hp:def.maxHp,maxHp:def.maxHp,speed:[...def.speed],sprite:def.sprite,passives:structuredClone(def.passives),
         counter:null,evadeSource:null,keywords:{},pending:[],slots:[],intents:[],
         bornTurn:this.b.turn,firstAction:this.b.turn+1
@@ -74,9 +77,9 @@ interface FrontLineController {
         else this.b.note(`${owner.name} 사망 · ${def.name} 소환 예약 취소`);
       }
     }
-    prepare(){
+    prepare(only?:Combatant){
       const b=this.b;
-      for(const u of this.roster){
+      for(const u of only?[only]:this.roster){
         u.slots=[];u.intents=[];
         if(u.hp<=0||u.firstAction>b.turn||b.kw(u,'INCAPACITATED'))continue;
         const card=structuredClone(u.summon.chooseCard?.(b,u)??u.summon.cards[0]);
@@ -87,15 +90,16 @@ interface FrontLineController {
         b.note(`${u.name}(${u.id}) 독립 슬롯 · 속도 ${speed} · [${card.name}]`);
       }
     }
-    plan(){
+    plan(only?:Combatant){
       const b=this.b;
-      const order=this.roster.filter(u=>u.slots.length||u.intents.length)
+      const order=(only?[only]:this.roster).filter(u=>u.slots.length||u.intents.length)
         .map(u=>({u,speed:(u.slots[0]??u.intents[0]).speed,tie:b.rng()}))
         .sort((a,z)=>z.speed-a.speed||a.tie-z.tie);
       const pick=<T>(arr:T[])=>arr.length?arr[b.randint(0,arr.length-1)]:undefined;
-      const occupied=new Set<string>();
+      const occupied=new Set<string>(only?b.friendlySlots().map(s=>s.targetIntentId).filter(Boolean):[]);
       for(const {u} of order){
         const ally=u.side==='ALLY', action=u.slots[0]??u.intents[0];
+        if(!ally&&action.card.type==="GUARD"){action.targetId=u.id;continue;}
         const targets=b.attackTargets(u);
         if(!targets.length)continue;
         if(occupied.has(action.id)){
@@ -104,7 +108,9 @@ interface FrontLineController {
         const target=u.summon.chooseTarget?.(b,u,targets);
         const available=targets.flatMap(t=>ally?t.intents:t.slots)
           .filter(s=>!occupied.has(s.id)&&(!target||target.id===s.ownerId));
-        const other=pick(available);
+        const horse=u.summon.id==='rocinante'
+        const other=pick(horse?available.filter(s=>s.speed<action.speed):available);
+        if(horse&&!other){if(ally)action.cardUid=null;else u.intents=[];b.note('로시난테 · 느린 적 슬롯 없음');continue}
         const victim=target??b.getUnit(other?.ownerId)??pick(targets);
         action.targetId=victim.id;
         action.targetSlotId=other?.id;

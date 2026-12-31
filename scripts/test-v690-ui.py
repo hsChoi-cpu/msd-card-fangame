@@ -65,7 +65,14 @@ with sync_playwright() as p:
    page.set_viewport_size(dict(width=w,height=h));page.wait_for_timeout(180)
    assert page.locator('#heroes article').count()==6 and page.locator('.front-line article').count()==8
    assert e("document.documentElement.scrollHeight<=innerHeight")
-   assert e('''[...document.querySelectorAll(".front-line article")].every(a=>{const r=a.getBoundingClientRect(),s=a.querySelector("[data-auto]").getBoundingClientRect();return r.bottom<innerHeight && r.top>0&&Math.abs(s.height-s.width)<1&&(!a.nextElementSibling||r.bottom<=a.nextElementSibling.getBoundingClientRect().top+.1)})''')
+   assert e("""[...document.querySelectorAll('.front-line article')].every(a=>{
+     const r=a.getBoundingClientRect(),s=a.querySelector('[data-auto]').getBoundingClientRect()
+     return r.bottom<innerHeight && r.top>0 && Math.abs(s.height-s.width)<1 &&
+       [...a.parentElement.children].every(b=>{
+         const t=b.getBoundingClientRect()
+         return a===b || r.bottom<=t.top+.1 || t.bottom<=r.top+.1 || r.right<=t.left+.1 || t.right<=r.left+.1
+       })
+   })""")
    print(w,e("""[...document.querySelectorAll('#allyFront article')].map(a=>[a.offsetHeight,a.offsetTop,a.querySelector('.unit-sprite').offsetHeight,a.querySelector('.slot').offsetWidth])"""))
   c('#enemyFront .unit-sprite')
   assert e("!!document.querySelector('.enemy-inspection[open]')")

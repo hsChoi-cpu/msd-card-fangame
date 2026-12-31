@@ -1,5 +1,7 @@
 import { playBattleFrames } from './battle-playback';
-import { keywordCatalog, keywordMatches } from './keywords';
+import { icons } from './icons';
+import { references } from './references';
+import { keywordCatalog } from './keywords';
 import { bundledIdleSprites } from './idle-sprites';
 
 (() => {
@@ -28,6 +30,7 @@ import { bundledIdleSprites } from './idle-sprites';
   let raidAnnouncement='';
   const originalHeroes=HEROES as PlayableHero[];
   const collectionRoster=originalHeroes;
+  const city=(window as any).City;
   const isOwned=(id:string)=>campaign.isHeroUnlocked(raidProgress,id);
   const canTrain=(id:string)=>isOwned(id)||(['ts','skadi','reaper'].includes(id)&&raidProgress.developerUnlock===true);
   const canDeploy=(id:string)=>isOwned(id)||(raidProgress.developerUnlock===true&&['skadi','reaper'].includes(id));
@@ -43,14 +46,11 @@ import { bundledIdleSprites } from './idle-sprites';
   function toast(msg:string) { const t=$('toast');t.textContent=msg;t.classList.remove('hidden');clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>t.classList.add('hidden'),3200); }
   function allSlots(){return game?game.friendlySlots():[];}
   function selectedSlot():any{return allSlots().find((s:any)=>s.id===selectedSlotId)||null;}
-  function selectedHero():any{const s=selectedSlot();return s?game.getUnit(s.ownerId):game.allies.find((u:any)=>u.hp>0)||game.allies[0];}
+  function selectedHero():any{const s=selectedSlot();return s?game.getUnit(s.ownerId):game.allies.find((u:any)=>u.hp>0&&u.side==='ALLY')||game.allies[0];}
   function statuses(u:Combatant, includePending=true, snapshot=false):string {
     const keywords:Record<string,KeywordInstance>=snapshot?u.keywords:game.displayKeywords(u);
-    const items=Object.entries(keywords).map(([id,v])=>{
-      const resource=PLAYER_KEYWORDS[id]??game.bossResource(game.getUnit(u.id),id);
-      const label=game.keywordLabel(id);
-      return `<span class="keyword" title="${esc(resource?[resource.tooltip,resource.flavor].filter(Boolean).join('\n\n'):countedKeywords.has(id)?'키워드 위력과 횟수':'키워드 수치')}">${esc(label)} ${id==='YVONNE_SEED'?`${v.potency}/5`:PLAYER_KEYWORDS[id]&&id.startsWith('YVONNE_')?'':v.potency}${!countedKeywords.has(id)||v.count==null?'':` · ${v.count}회`}${v.inactive?' · 봉인':''}</span>`;
-    });
+    let items=Object.entries(keywords).sort(([a],[b])=>priority(a)-priority(b)||order.indexOf(keyOf(a))-order.indexOf(keyOf(b))).map(([id,v])=>icon(id,v,u));
+    if(!includePending&&items.length>12)items=[...items.slice(0,11),'<span tabindex="0" class="token more">+'+(items.length-11)+'<template>'+items.slice(11).join('')+'</template></span>'];
     if(includePending)for(const p of u.pending){
       const values=[p.potency===undefined?'':String(p.potency),p.count===undefined?'':`${p.count}회`].filter(Boolean);
       if(p.id==='TAUNT')values.push(game.getUnit(p.sourceId)?.name||'부여자 없음');
@@ -60,29 +60,31 @@ import { bundledIdleSprites } from './idle-sprites';
     return items.join('')||'<span class="muted small">상태이상 없음</span>';
   }
 
+  function healthSegments(u){
+    const shield=u.keywords.SHIELD?.potency??0
+    const horse=u.id==='quixote'&&u.keywords.ROSINANTE?Math.min(u.hp,u.horseHp??0):0
+    const scale=Math.max(u.maxHp,u.hp+shield,1)
+    return [u.hp-horse,horse,shield].map((n,i)=>'<span class="unit-health-fill '+['life','mount','barrier'][i]+'" style="width:'+100*n/scale+'%"></span>').join('')
+  }
   function battleVitals(unit:Combatant,snapshot=false):string {
     const hp=Math.max(0,Math.min(unit.hp,unit.maxHp));
-    const percent=unit.maxHp>0?hp/unit.maxHp*100:0;
-    return `<div class="battle-unit-vitals">
+    const turns=unit.keywords.HYPNOTIZED?.potency
+    const shield=unit.keywords.SHIELD?.potency??0,need=reha.threshold(unit)
+    const wake=turns?'<div class="wake"> '+esc(unit.name)+' · 최면 상태 '+turns+'<br>강제 각성 '+unit.wake+' / '+need+'<progress max="'+need+'" value="'+unit.wake+'"></progress></div>':''
+    return `<div class="battle-unit-vitals ${turns?'bound':''}">${wake}${unit.keywords.HYPNOSIS?.potency===10?'<span class="pending-watch" title="다음 턴 정신 지배 예정"><img src="'+imageFor('HYPNOSIS')+'" alt="정신 지배 예정"></span>':''}
       <div class="unit-health-bar" role="meter" aria-label="${esc(unit.name)} 체력" aria-valuemin="0" aria-valuenow="${hp}" aria-valuemax="${unit.maxHp}">
-        <span class="unit-health-fill" style="width:${percent}%"></span><span class="unit-health-value" aria-hidden="true">${hp}/${unit.maxHp}</span>
+        ${healthSegments(unit)}<span class="unit-health-value" aria-hidden="true">${hp}/${unit.maxHp}${shield?' +'+shield:''}</span>
       </div>
-      <div class="unit-keywords" aria-label="${esc(unit.name)} 현재 키워드">${statuses(unit,false,snapshot)}</div>
+      <div class="unit-keywords" style="--cols:${Math.min(6,Math.max(1,Object.keys(snapshot?unit.keywords:game.displayKeywords(unit)).length))}" aria-label="${esc(unit.name)} 현재 키워드">${statuses(unit,false,snapshot)}</div>
     </div>`;
   }
 
   const flavorMarkup=(flavor?:string)=>flavor?.trim()?`<p class="flavor-text">${esc(flavor)}</p>`:'';
-  function effectDescription(description?:string, fallback='추가 효과 없음', linkKeywords=false):string {
-    const render=linkKeywords?linkReportKeywords:esc;
-    const lines=(description?.trim()||fallback)
-      .split(/\r?\n|[ \t]+(?=\[[^\]\n]+\])/)
-      .map(line=>line.trim()).filter(Boolean);
-    return `<div class="effect-copy">${lines.map(line=>{
-      const trigger=line.match(/^(\[[^\]]+\])\s*(.+)$/);
-      return trigger
-        ?`<p class="effect-line"><strong class="effect-trigger">${render(trigger[1])}</strong> ${render(trigger[2])}</p>`
-        :`<p class="effect-line">${render(line)}</p>`;
-    }).join('')}</div>`;
+  function effectDescription(description?:string, fallback='추가 효과 없음', linkKeywords=false,card?:CardDefinition):string {
+    const text=description?.trim()||fallback;
+    const result=card?linked(text,card.id,!linkKeywords,card.cast):esc(text);
+    const lines=result.split(/\r?\n|[ \t]+(?=\[[^\]\n]+\])/);
+    return '<div class="effect-copy">'+lines.map(line=>'<p class="effect-line">'+line.replace(/^(\[[^\]]+\])/,'<strong class="effect-trigger">$1</strong>')+'</p>').join('')+'</div>';
   }
 
   function slotIllustration(card:CardDefinition):string {
@@ -152,15 +154,15 @@ import { bundledIdleSprites } from './idle-sprites';
       const opponent=slot?(linkedIntent?game.intentOwner(linkedIntent):game.getUnit(slot.targetId??'boss')):pair?game.getUnit(pair.slot.ownerId):game.intentTarget(intent);
       const value=special?null:game.previewPower(owner,card,opponent,linkedIntent);
       const speed=slot?.speed??intent?.speed;
-      const cost=!owner.summon&&(allyId||special)?`<span>마력 ${game.manaCost(owner,card,linkedIntent)}</span>`:'';
+      const cost=!owner.summon&&(allyId||special||owner.id!=='boss')?`<span>마력 ${game.manaCost(owner,card,linkedIntent)}</span>`:'';
       const type=cardTypeLabel(card,game.cardHitCount(owner,card));
       const link=pair?' · 합 연결됨':'';
       const targetName=(intent||slot?.targetId||slot?.autoCard)&&isAttack(card.type)?opponent?.name:null;
       const area=card.type==='AREA_ATTACK';
-      const targetLabel=targetName?`${area?'합 대상':'공격 대상'}: ${esc(targetName)}`:'';
+      const targetLabel=targetName?`${area&&pair?'합 대상':'공격 대상'}: ${esc(targetName)}`:'';
       const areaLabel=area?`피해 범위: ${allyId?'모든 적군':'모든 아군'}`:'';
       const targetInfo=[targetLabel,areaLabel].filter(Boolean).join(' · ');
-      panel.innerHTML=`<div class="skill-info-label">${allyId?'아군 카드':owner.summon?'적군 카드':'보스 카드'} · ${esc(owner.name)}${link}</div><strong>${card.enhanced?'강화 ':''}${esc(card.name)}</strong><div class="skill-info-stats"><span>${type}</span>${card.unclashable?'<span>합 불가능</span>':''}${special?'':`<span>위력 ${value}</span>`}<span>속도 ${speed}</span>${cost}</div><div class="skill-info-effects">${effectDescription(liveCardDescription(card))}${flavorMarkup(card.flavor)}</div>${targetInfo?`<div class="skill-info-target">${targetInfo}</div>`:''}`;
+      panel.innerHTML=`<div class="skill-info-label">${allyId?'아군 카드':owner.id!=='boss'?'적군 카드':'보스 카드'} · ${esc(owner.name)}${link}</div><strong>${card.enhanced?'강화 ':''}${esc(card.name)}</strong><div class="skill-info-stats"><span>${type}</span>${card.unclashable?'<span>합 불가능</span>':''}${special?'':`<span>위력 ${value}</span>`}<span>속도 ${speed}</span>${cost}</div><div class="skill-info-effects">${effectDescription(liveCardDescription(card),undefined,false,card)}${flavorMarkup(card.flavor)}</div>${targetInfo?`<div class="skill-info-target">${targetInfo}</div>`:''}`;
     }
     panel.classList.add('visible');panel.setAttribute('aria-hidden','false');
     scrollSkillEffects(panel);
@@ -213,7 +215,7 @@ import { bundledIdleSprites } from './idle-sprites';
       for(const from of intentSlots){
         const intent=intents.find(entry=>entry.id===from.dataset.intent);
         const id=intent?.targetSlotId;
-        if(!id||linkedIntents.has(intent.id)||!allySlots.has(id)||!(game.intentTarget(intent)?.hp>0))continue;
+        if(!intent||!isAttack(intent.card.type)||!id||linkedIntents.has(intent.id)||!allySlots.has(id)||!(game.intentTarget(intent)?.hp>0))continue;
         const group=pathsByTarget.get(id)??[];
         group.push(from);
         pathsByTarget.set(id,group);
@@ -273,6 +275,7 @@ import { bundledIdleSprites } from './idle-sprites';
     return value && !value.startsWith('/') && !value.includes('..') && /^[\w\u3131-\uD7A3/ .-]+$/.test(value) ? value : '';
   }
   function idleSpritePath(unit:Combatant):string {
+    if(unit.id==='quixote'&&unit.keywords?.ROSINANTE)return bundledIdleSprites['quixote-mounted'];
     const key=unit.summon?.id??(unit.id==='boss' ? (!trainingHeroId&&raidRoute ? `raid-${raidRoute.index+1}` : '') : unit.id);
     return unitImage(bundledIdleSprites[key]);
   }
@@ -285,7 +288,7 @@ import { bundledIdleSprites } from './idle-sprites';
   function passiveDescriptions(definition?:CardDefinition|CardDefinition[], linkKeywords=false,unit?:Combatant):string {
     const cards:CardDefinition[]=passiveList(definition);
     return cards.length
-      ? cards.map(card=>{const sealed=unit&&game.passiveSealed(unit,card);return `<div class="passive-entry${sealed?' sealed-passive':''}"><strong>${esc(card.name)}</strong>${sealed?'<span class="passive-seal-label">붉은 사슬 · 봉인</span>':''}${effectDescription(card.description,'효과 설명 없음',linkKeywords)}${flavorMarkup(card.flavor)}</div>`;}).join('')
+      ? cards.map(card=>{const sealed=unit&&game.passiveSealed(unit,card);return `<div class="passive-entry${sealed?' sealed-passive':''}"><strong>${esc(card.name)}</strong>${sealed?'<span class="passive-seal-label">붉은 사슬 · 봉인</span>':''}${statusOf(card,unit)}${effectDescription(card.description,'효과 설명 없음',linkKeywords,card)}${flavorMarkup(card.flavor)}</div>`;}).join('')
       : '<p>등록된 패시브가 없습니다.</p>';
   }
   // Optional roster portrait: the actual artwork is supplied later.
@@ -307,23 +310,166 @@ import { bundledIdleSprites } from './idle-sprites';
     ?Object.values(entry.encounters).map(encounter=>encounter.resources??{})
     :[])];
   let reportKeywords=keywordCatalog(K,raidKeywordGroups);
-  let matchReportKeywords=keywordMatches(reportKeywords);
+  const reha=(window as any).Reha;
+  const abra=(window as any).Abraxas;
+  const spirits=[...(window as any).RaidEngine.SPIRITS,abra.scent,city.horse,city.bird];
+  const related:Record<string,string[]>={quixote:['rocinante'],ousia:['bird'],reaper:['archer','soldier'],abra:['scent']};
+  const groups=[...HEROES,...raidBosses.flatMap(x=>x?[x.encounters.OMEN]:[]).filter(Boolean),...spirits];
+  const objects=new Map<string,any>();
+  for(const g of groups){
+    for(const c of [...g.deck||g.moves||g.cards,...g.generatedCards||[]])objects.set('c:'+c.id,c);
+    for(const p of g.passives||[])objects.set('p:'+p.id,p);
+  }
+  for(const u of spirits)objects.set('s:'+u.id,u);
+  const order=Object.keys(icons);
+  const limits:Record<string,number>={...reha.limits,...city.limits,YVONNE_SEED:5,XENIA_LUCK:1000,XENIA_DEPLETION:2,WHITNEY_ARM:5,WHITNEY_LEG:5,VERONICA_GOLDEN:1,VERONICA_HONOR:1,VERONICA_CRACK:1,VERONICA_WARD:1,UNION_ATTACHMENT:5,UNION_OBSESSION:1,UNION_MENTAL:10,UNION_OBSERVATION:5,EDEN_CHAIN:1,EDEN_WORK:5,EDEN_BREACH:3,EDEN_SHAKE:10,INCAPACITATED:1,LOCKDOWN:1,TAUNT:1,TS_GEAR:5,TS_AMMO:6,SKADI_STANCE:1,SKADI_MARK:1,SKADI_AIM:4,REAPER_SOUL:20,REAPER_WILL:1,REAPER_DELUSION:1,IDEAL:10,FLIGHT:1,ABADDON_HUNGER:5,ABADDON_SATIETY:10,ABADDON_FRUSTRATION:3};
+  const keyOf=(id:string)=>id.startsWith('MARK:')?'MARK':id;
+  const maxFor=(id:string)=>limits[id]??(id.startsWith('YVONNE_')?1:99);
+  const imageFor=(id:string)=>icons[keyOf(id)]?'assets/keywords/'+icons[keyOf(id)]:'';
+  const debuffs='BIND BLEED BURN CORROSION DAMAGE_DOWN DEFENSE_DOWN LOCKDOWN MANA_BACKFLOW MANA_LEAK PARALYSIS POISON POWER_DOWN RUPTURE TAUNT DISTRACTION VULNERABLE ATTACK_DOWN INCAPACITATED'.split(' ');
+  const unique=(id:string)=>!!PLAYER_KEYWORDS[id]||id.startsWith('ABADDON_');
+  const category=(id:string)=>id.startsWith('c:')?'card':id.startsWith('s:')?'summon':id.startsWith('p:')?'passive':unique(id)?'unique':debuffs.includes(id)?'bad':'good';
+  const priority=(id:string)=>['LOCKDOWN','PARALYSIS','INCAPACITATED'].includes(id)?0:unique(id)?1:debuffs.includes(id)?2:3;
+  function icon(id:string,v:KeywordInstance,u:Combatant){
+    const dual=countedKeywords.has(id)&&v.count!=null;
+    const nums=dual?'<b>'+v.potency+'</b><i>'+v.count+'</i>':maxFor(id)===1?'':'<em style="--digits:'+String(v.potency).length+'">'+v.potency+'</em>';
+    const name=game.keywordLabel(id);
+    return `<span role="button" tabindex="0" class="token ${v.inactive?'inactive':''}" data-token="${esc(id)}" data-host="${u.id}" data-value="${v.potency}" data-counted="${v.count??''}" data-origin="${esc(v.sourceId??'')}" aria-label="${esc(name)} ${v.potency} ${dual?v.count:''}"><span class="fallback">${esc(name)}</span>${imageFor(id)?`<img src="${imageFor(id)}" alt="">`:''}${nums}</span>`;
+  }
+  document.addEventListener('error',ev=>{
+    const img=ev.target;
+    if(img instanceof HTMLImageElement&&img.src.includes('/keywords/'))img.remove();
+  },true);
+  function reference(id:string,label:string,inline=false){
+    return `<${inline?'span':'button type="button"'} class="report-keyword-link ref-${category(id)}" data-report-keyword="${esc(id)}">${esc(label)}</${inline?'span':'button'}>`;
+  }
+  function linked(text:string,id:string,inline=false,cast?:any){
+    const key=cast?.keyword;
+    const refs=key?[[text.lastIndexOf(K[key]),K[key],key] as [number,string,string]]:references[id]??[];
+    let out='',pos=0;
+    for(const [i,label,target] of refs){
+      if(i<pos||!text.startsWith(label,i))continue;
+      out+=esc(text.slice(pos,i))+reference(target,label,inline);pos=i+label.length;
+    }
+    return out+esc(text.slice(pos));
+  }
+  const names=['적색','청색','황색'],tones=['#E85B5B','#579BFF','#F2CD54']
+  const amount=(o,i)=>o?.keywords[city.colors[i]]?.potency??0
+  const paintIcon=i=>'<img class="paint-icon" alt="" src="'+imageFor(city.colors[i])+'">'
+  const swatch=(i,text=false)=>i==null?(text?'-':'<i class="blank">빈칸</i>'):
+    '<b style="color:'+tones[i]+'">'+names[i]+'</b>'
+  function horseStatus(q){
+    const h=game.summons.find(s=>s.hp>0&&s.summon.id==='rocinante')
+    const status=q.returnTurn&&q.hp>0?' · 복귀 '+Math.max(0,q.returnTurn-game.turn)+'턴 후':''
+    return '<div class="report-regen">키호테 '+(q.hp-q.horseHp)+'/120 · 로시난테 '+(h?.hp??q.horseHp)+'/40'+status+'</div>'
+  }
+  function needed(o,recipe){
+    const rest=city.remaining(o?.canvas??[],recipe)
+    return rest&&[...new Set<number>(rest)].map(i=>{
+      const n=5*rest.filter(j=>j===i).length,have=amount(o,i)
+      return names[i]+' '+n+' (보유 '+have+(have<n?' · '+(n-have)+' 부족':'')+')'
+    }).join(' + ')
+  }
+  function gallery(o){
+    return '<div class="artworks">'+city.works.map(({card:c,recipe})=>{
+      const need=needed(o,recipe)
+      return '<details class="sheet '+(o&&need?'possible':'')+'"><summary>'+recipe.map(paintIcon).join('')+' '+c.name+' · 0장</summary>'+
+        '<p>'+recipe.map(i=>swatch(i)).join(' + ')+'</p><small>'+baseCardStats(c)+'</small>'+
+        (o&&need?'<p>더 필요한 물감 · '+need+'</p>':'')+effectDescription(c.description,'',true,c)+flavorMarkup(c.flavor)+'</details>'
+    }).join('')+'</div>'
+  }
+  function forecast(c){
+    const o=game?.getUnit('ousia'),id=city.key(c)
+    if(o?.canvas?.length!==2||!['red','blue','yellow','random'].includes(id))return ''
+    const items=[0,1,2].filter(i=>id==='random'?amount(o,i)>=5:i===['red','blue','yellow'].indexOf(id)).map(i=>{
+      const w=city.works.find(w=>city.remaining([...o.canvas,i],w.recipe))
+      return w.card.name+(amount(o,i)<5?' · '+names[i]+' '+(5-amount(o,i))+' 부족':'')
+    })
+    return '완성 예정 작품 · '+(items.join(' / ')||'물감 부족')+' (현재 기준, 행동 순서에 따라 변동)'
+  }
+  function renderStudio(hero){
+    const bar=$('atelier')
+    bar.hidden=hero.id!=='ousia'
+    if(bar.hidden){bar.replaceChildren();return}
+    const html=studio(hero)
+    if(bar.innerHTML!==html)bar.innerHTML=html
+  }
+  function studio(o){
+    const list=o.canvas.length===3?'<div>'+city.works.find(w=>city.remaining(o.canvas,w.recipe)).card.name+' 완성</div>':city.works.map(w=>{const need=needed(o,w.recipe);return need?'<div><strong>'+w.card.name+'</strong> · '+need+'</div>':''}).join('')
+    return city.colors.map((k,i)=>'<span class="'+(amount(o,i)<5?'low':'')+'" title="'+names[i]+' 물감">'+paintIcon(i)+amount(o,i)+'/10</span>').join('')+
+      '<span tabindex="0" class="canvas-strip"><img class="paint-icon" src="'+imageFor('CANVAS')+'" alt="캔버스">'+[0,1,2].map(j=>{
+        const color=o.canvas[j]
+        return '<span class="paint-cell"'+(color==null?'':' style="--paint:'+tones[color]+'"')+'>'+swatch(color)+'</span>'
+      }).join('')+
+      '<aside><b>완성 가능한 작품 · 필요한 물감</b>'+list+'</aside></span><button class="ghost" id="galleryButton">갤러리</button>'
+  }
+  $('atelier').addEventListener('click',e=>{
+    if(!(e.target as HTMLElement).closest('#galleryButton'))return
+    const el=document.querySelector<HTMLButtonElement>('[data-unit="ousia"]')
+    const o=game.getUnit('ousia')
+    const snapshot=playbackFrame?.units.find(u=>u.id==='ousia')
+    if(el){showUnitDetail(snapshot?{...o,...snapshot}:o,el);renderUnitReportTab('gallery')}
+  })
+  function keywordBody(id:string,val?:number,links=false){
+    const info=reportKeywords.get(id);if(!info)return '';
+    const lines=info.tooltip.split('\n');
+    let stage=-1;
+    lines.forEach((line,i)=>{const m=line.match(/^-\s*(\d+)(?:,\s*\d+)?\s*:/);if(m&&val>=Number(m[1]))stage=i;});
+    const html=(links?linked(info.tooltip,id):esc(info.tooltip)).split('\n');
+    if(id==='HYPNOSIS'&&val===10)html.unshift('<mark>다음 턴 정신 지배 예정</mark>');
+    if(id==='CANVAS')html.push('현재 칠해진 색',...[0,1,2].map(j=>swatch(!$('characterDetailPanel').classList.contains('hidden')?undefined:(inspectedUnit?.canvas??game?.getUnit('ousia')?.canvas)?.[j],true)));
+    return html.map((line,i)=>i===stage?'<mark>'+line+'</mark>':line).join('\n');
+  }
+  function summonDetail(d:any,unit?:Combatant){
+    const art=unitImage(bundledIdleSprites[d.id]);
+    const cards=d.cards.map((c:CardDefinition)=>`<section class="summon-move">
+      ${c.image?slotIllustration(c):''}<h4>${esc(c.name)}</h4>
+      <small>${cardTypeLabel(c)}${c.type==='SPECIAL'?'':' · 위력 '+c.power}</small>
+      ${effectDescription(c.description,'',true,c)}${flavorMarkup(c.flavor)}</section>`).join('');
+    return `<article class="sheet summon-sheet">${art?'<img class="unit-art" src="'+esc(art)+'" alt="">':''}<h3>${d.name}</h3>소환자 ${unit?esc(game.getUnit(unit.summonerId)?.name):d.id==='rocinante'?'키호테':d.id==='bird'?'우시아':d.id==='scent'?'아브락사스':'리퍼'} · 체력 ${unit?unit.hp+' / '+unit.maxHp:d.maxHp} · 속도 ${d.speed.join('~')} · 최대 ${d.limit??4}개체
+    <p>${d.id==='rocinante'?'하마 시 즉시 소환 · 사망 3턴 후 복귀':d.id==='bird'?'까마귀가 나는 밀밭 사용 시 최대 3개체 소환':d.id==='scent'?'춤사위 합 승리 또는 흩뿌리기 · 다음 턴 시작 시 소환 · 격렬한 몸부림 이후 체력 25 · '+reference('IDEAL','이상향'):'강령술 사용 턴 종료 시 소환 · '+reference('REAPER_SOUL','혼령')+' 4 소모'}</p><p>${esc(d.pattern)}</p>
+    <section class="summon-group"><h3>패시브</h3>${passiveDescriptions(d.passives,true,unit)}</section>
+    <section class="summon-group"><h3>사용 카드</h3>${cards}</section></article>`;
+  }
+  function extras(container:HTMLElement,tab:string,u:any,live:boolean){
+    const id=u.id==='boss'?({'량아 레하':'reha','아브락사스':'abra','에덴':'eden','아바돈':'abaddon'}[u.name]||'none'):u.id;
+    if(tab==='gallery'&&id==='ousia'){container.innerHTML=gallery(live?u:null);return true}
+    if(tab==='summons'){
+      const list=spirits.filter(d=>related[id]?.includes(d.id));
+      container.innerHTML=list.map((d,i)=>`<details ${i===0?'open':''}><summary>${d.name}</summary>${summonDetail(d)}</details>`).join('');return true;
+    }
+    if(tab!=='keywords')return false;
+    const keys=order.filter(k=>unique(k)&&(city.heroes.find(h=>h.id===id)?.keywords.includes(k)||k.startsWith(id.toUpperCase()+'_')||(id==='reha'&&k in reha.limits)||(id==='abra'&&['IDEAL','FLIGHT'].includes(k))));
+    container.innerHTML=keys.map(k=>{
+      const info=reportKeywords.get(k),val=live?game.kw(u,k):undefined;
+      const external=live?game.units().filter(a=>a!==u&&a.hp>0&&a.keywords[k]?.sourceId===u.id).map(a=>a.name+' '+a.keywords[k].potency):[];
+      return `<details class="sheet"><summary><img src="${imageFor(k)}" alt="">${esc(info.name)} · ${live?'현재 '+val+' / ':''}최대 ${maxFor(k)}${external.length?' · '+esc(external.join(', ')):''}</summary><img class="key-art" src="${imageFor(k)}" alt=""><div class="effect-copy key-detail">${keywordBody(k,val,true)}</div>${flavorMarkup(info.flavor)}</details>`;
+    }).join('')||'<p>등록된 고유 키워드가 없습니다.</p>';return true;
+  }
+  const chains=[
+    ['skadi-close','skadi-long','skadi-pierce'],['skadi-ready','skadi-return'],['veronica-pass','veronica-recall']
+  ];
+  function origin(c:CardDefinition,detail=false){
+    const chain=chains.find(z=>z.includes(c.id));
+    const kind=c.id==='union-small'?'패시브 전용 카드':chain?.indexOf(c.id)>0?'변환 카드':HEROES.some(h=>h.generatedCards?.some(z=>z.id===c.id))?'생성 카드':'기본 카드';
+    const relation=chain&&detail?'<div class="relation">'+chain.map(id=>reference('c:'+id,objects.get('c:'+id).name)).join(chain.length===3?' → ':' ↔ ')+'<br>'+({'skadi-close':'저격 자세 진입 → 조준 3 이상','skadi-ready':'저격 자세 보유 여부에 따라 변경','veronica-pass':'다른 아군이 황금의 방패 보유 시 회수로 변경'})[chain[0]]+'</div>':'';
+    return '<small class="kind">'+kind+'</small>'+relation;
+  }
+  function statusOf(c:any,u:any){
+    if(!u)return '';
+    const s=abra.state(game),a=game.allies.some(x=>x!==u&&x.hp>0);
+    const flags={'abra-princess':!!abra.mitigation(game,u),'abra-sky':!!(game.kw(u,'HASTE')&&game.kw(u,'FLIGHT')),'abra-struggle':!!s.strong,'skadi-support':!!game.kw(u,'SKADI_STANCE'),'reaper-memory':game.kw(u,'REAPER_SOUL')>=5&&a||game.summons.some(x=>x.side==='ALLY'&&['archer','soldier'].includes(x.summon.id)),'reaper-warmth':!u.warmthUsed||game.kw(u,'REAPER_DELUSION')};
+    const used={'reaper-warmth':u.warmthUsed,'abra-wings':s.used};
+    const left={'whitney-follow-up':(window as any).Whitney.remaining(game,u),'skadi-symmetry':u.symmetryTurn===game.turn?0:1};
+    const on=u.hp>0&&!game.passiveSealed(u,c)&&(flags[c.id]??true);
+    return `<span class="activation ${on?'on':''}">${on?'활성':'비활성'}${c.id in used?' · 전투당 1회 '+(used[c.id]?'사용 완료':'미사용'):''}${c.id in left?' · 턴 잔여 '+left[c.id]+'회':''}</span>`;
+  }
+
   let keywordAnchor:HTMLButtonElement|null=null;
   let reportDeck:readonly CardDefinition[]=[];
 
   function keywordColor(color?:string):string {
     return color&&globalThis.CSS?.supports('color',color)?color:'';
-  }
-  function linkReportKeywords(text:string):string {
-    let offset=0;
-    let html='';
-    for(const match of matchReportKeywords(text)){
-      html+=esc(text.slice(offset,match.index));
-      const color=keywordColor(reportKeywords.get(match.id)?.color);
-      html+=`<button type="button" class="report-keyword-link" data-report-keyword="${esc(match.id)}" aria-controls="reportKeywordPopover" aria-expanded="false"${color?` style="color:${esc(color)}"`:''}>${esc(match.label)}</button>`;
-      offset=match.index+match.label.length;
-    }
-    return html+esc(text.slice(offset));
   }
   function closeKeywordPopover(restoreFocus=false):void {
     const anchor=keywordAnchor;
@@ -351,27 +497,29 @@ import { bundledIdleSprites } from './idle-sprites';
     keywordPopover.style.top=`${y}px`;
   }
   function showKeywordPopover(anchor:HTMLButtonElement):void {
-    const info=reportKeywords.get(anchor.dataset.reportKeyword??'');
-    if(!info)return;
+    const raw=anchor.dataset.token??anchor.dataset.reportKeyword??'',id=keyOf(raw);
+    const obj=objects.get(id),info=reportKeywords.get(id);
+    if(!obj&&!info)return;
     if(keywordAnchor===anchor){closeKeywordPopover();return;}
     closeKeywordPopover();
     keywordAnchor=anchor;
     anchor.setAttribute('aria-expanded','true');
-    anchor.setAttribute('aria-describedby','reportKeywordDefinition');
-    $('reportKeywordName').textContent=info.name;
-    $('reportKeywordName').style.color=keywordColor(info.color);
-    $('reportKeywordDefinition').textContent=info.tooltip;
-    $('reportKeywordFlavor').textContent=info.flavor??'';
-    $('reportKeywordFlavor').classList.toggle('hidden',!info.flavor);
+    $('reportKeywordName').textContent=obj?.name??info.name;
     const icon=$('reportKeywordIcon');
-    icon.replaceChildren();
-    const iconPath=unitImage(info.icon);
-    if(iconPath){
-      const image=document.createElement('img');
-      image.src=iconPath;
-      image.alt='';
-      icon.append(image);
-    }else if(info.icon)icon.textContent=info.icon;
+    const path=obj?(obj.cards?bundledIdleSprites[obj.id]:unitImage(obj.image)):imageFor(id);
+    icon.innerHTML=path?'<img alt="" src="'+esc(path)+'">':obj&&id.startsWith('c:')?slotIllustration(obj):'';
+    const def=$('reportKeywordDefinition');
+    const {value,counted,origin:src}=anchor.dataset;
+    if(obj){
+      def.textContent=obj.cards?'체력 '+obj.maxHp+' · 속도 '+obj.speed.join('~')+'\n'+obj.passives.map(p=>p.name+' · '+p.description).join('\n'):
+        (id.startsWith('c:')?baseCardStats(obj)+(obj.hitCount?' · '+obj.hitCount+'타':'')+'\n':'')+(obj.description??'');
+    }else{
+      const heading=(value?(counted?'위력 '+value+' · 횟수 '+counted:'현재 '+value)+' · ':'')+'최대 '+maxFor(id);
+      def.innerHTML=esc(heading+(src?' · 부여자 '+(game?.getUnit(src)?.name??'—'):''))+'\n'+keywordBody(id,Number(value));
+    }
+    const flavor=(obj??info).flavor;
+    $('reportKeywordFlavor').textContent=flavor??'';
+    $('reportKeywordFlavor').classList.toggle('hidden',!flavor);
     keywordPopover.scrollTop=0;
     positionKeywordPopover();
     keywordPopover.classList.remove('hidden');
@@ -388,6 +536,8 @@ import { bundledIdleSprites } from './idle-sprites';
     return [...groups.values()];
   }
   function liveCardDescription(card:CardDefinition,showRoll=true):string {
+    const prediction=forecast(card)
+    if(prediction)return card.description+'\n'+prediction
     const cast=card.cast;
     if(!cast)return card.description||'추가 효과 없음';
     const rolled=showRoll?`추첨 위력 ${card.power} · 추첨 마력 ${card.manaCost}`:'';
@@ -419,7 +569,7 @@ import { bundledIdleSprites } from './idle-sprites';
     closeKeywordPopover();
     active?.setAttribute('aria-pressed','false');
     button.setAttribute('aria-pressed','true');
-    detail.innerHTML=`<h3>${esc(card.name)}</h3><small>${baseCardStats(card,inspectedUnit.id==='boss'||!!inspectedUnit.summon)}</small> ${effectDescription(card.description,undefined,true)}${flavorMarkup(card.flavor)}`;
+    detail.innerHTML=`<h3>${esc(card.name)}</h3><small>${baseCardStats(card,inspectedUnit.id==='boss'||!!inspectedUnit.summon)}</small> ${origin(card,true)}${effectDescription(card.description,undefined,true,card)}${flavorMarkup(card.flavor)}`;
   }
   function renderUnitReportTab(tab:string):void {
     if(!inspectedUnit)return;
@@ -428,6 +578,11 @@ import { bundledIdleSprites } from './idle-sprites';
       button.setAttribute('aria-pressed',String(button.dataset.reportTab===tab));
     });
     reportBody.scrollTop=0;
+    if(tab==='summary'&&inspectedUnit.summon){
+      reportBody.innerHTML=summonDetail(inspectedUnit.summon,inspectedUnit);
+      return;
+    }
+    if(extras(reportBody,tab,inspectedUnit,true))return;
     if(tab==='passives'){
       reportBody.innerHTML=`<div class="report-passives">${passiveDescriptions(inspectedUnit.passives??inspectedUnit.passive,true,inspectedUnit)}</div>`;
       return;
@@ -450,10 +605,10 @@ import { bundledIdleSprites } from './idle-sprites';
       return;
     }
     const template=originalHeroes.find(hero=>hero.id===inspectedUnit?.id);
-    const groups=boss?cardGroups(cards):cardGroups(template?.deck??[],template?.generatedCards);
+    const groups=boss?cardGroups(cards):cardGroups(template?.deck??[],template?.id==='ousia'?[]:template?.generatedCards);
     reportBody.innerHTML=`<div class="report-summary" aria-label="${boss?'보스 기술':'보유 카드 수량'}">${groups.map(({card,count})=>`
       <div class="report-summary-entry"><div class="report-summary-card">
-        <strong>${esc(card.name)}</strong>
+        ${card.image?slotIllustration(card):''}<strong>${esc(card.name)}</strong>${origin(card)}
       </div>${boss?'':`<span class="report-card-count" aria-label="${count}장">×${count}</span>`}</div>`).join('')}</div>`;
   }
   function showUnitDetail(unit:Combatant, origin:HTMLButtonElement):void {
@@ -461,10 +616,13 @@ import { bundledIdleSprites } from './idle-sprites';
     unitDialog.append(keywordPopover);
     const from=origin.getBoundingClientRect();
     inspectedUnit=unit;
+    unitDialog.querySelector<HTMLButtonElement>('[data-report-tab="summons"]').disabled=!(related[unit.id]||(unit.id==='boss'&&abra.active(game)));
+    unitDialog.querySelector<HTMLButtonElement>('[data-report-tab="keywords"]').hidden=!!unit.summon;
     const template=originalHeroes.find(hero=>hero.id===unit.id);
-    reportDeck=unit.summon?unit.summon.cards:unit.id==='boss'?game.encounter.moves:cardGroups(template?.deck??[],template?.generatedCards).map(group=>group.card);
+    unitDialog.querySelector<HTMLButtonElement>('[data-report-tab="gallery"]').hidden=unit.id!=='ousia';
+    reportDeck=unit.summon?unit.summon.cards:unit.id==='boss'?game.encounter.moves:cardGroups(template?.deck??[],template?.id==='ousia'?[]:template?.generatedCards).map(group=>group.card);
     reportKeywords=keywordCatalog(K,[...raidKeywordGroups,game.encounter.resources??{}]);
-    matchReportKeywords=keywordMatches(reportKeywords);
+
     inspectionOrigin=origin;
     unitDialog.classList.toggle('enemy-inspection',unit.side==='ENEMY');
     unitDialog.classList.toggle('summon-inspection',!!unit.summon);
@@ -479,11 +637,11 @@ import { bundledIdleSprites } from './idle-sprites';
       : `<div class="report-resource report-mana"><span>마력</span><b>${unit.mana} / ${unit.maxMana}</b><meter min="0" max="${unit.maxMana||1}" value="${unit.mana}" aria-label="마력"></meter></div>`;
     const condition=Object.keys(game.displayKeywords(unit)).length||unit.pending.length||unit.counter?.remaining>0
       ? `<div class="report-status" aria-label="상태 효과">${statuses(unit)}</div>` : '';
-    $('unitReportVitals').innerHTML=`<div class="report-resource report-hp"><span>체력</span><b>${unit.hp} / ${unit.maxHp}</b><meter min="0" max="${unit.maxHp}" value="${unit.hp}" aria-label="체력"></meter></div>
+    $('unitReportVitals').innerHTML=`<div class="report-resource report-hp"><span>체력</span><b>${unit.hp} / ${unit.maxHp}${unit.keywords.SHIELD?.potency?' · 보호막 '+unit.keywords.SHIELD.potency:''}</b><div class="unit-health-bar"  aria-label="체력 · 보호막 ${unit.keywords.SHIELD?.potency??0}">${healthSegments(unit)}</div></div>
       <div class="report-resource"><span>속도 범위</span><b>${unit.speed.join('~')}</b></div>
-      ${unit.summon?`<div class="report-resource"><span>소환자</span><b>${esc(game.getUnit(unit.summonerId)?.name)}</b></div><div class="summon-pattern">${esc(unit.summon.pattern)}</div>`:`${mana}
+      ${unit.summon?`<div class="report-resource"><span>소환자</span><b>${esc(game.getUnit(unit.summonerId)?.name)}</b></div><div class="summon-pattern">${esc(unit.summon.pattern)} · 속도 ${(unit.slots[0]??unit.intents[0])?.speed??"—"} · ${esc((unit.slots[0]?.autoCard??unit.intents[0]?.card)?.name??"대기")}</div>`:`${mana}
       <div class="report-regen" title="턴 종료 시 적용되는 자연 회복량"><span>턴 종료 후 자연 마력 회복</span><b>${unit.id==='reaper'?'X':unit.manaRegen===undefined?'—':`+${unit.manaRegen}`}</b></div>`}
-      ${condition}`;
+      ${unit.id==='quixote'?horseStatus(unit):''}${condition}`;
     renderUnitReportTab('summary');
     hideSlotInfo('ally');
     hideSlotInfo('enemy');
@@ -563,7 +721,7 @@ import { bundledIdleSprites } from './idle-sprites';
     );
     $('collectionCount').textContent=`검색 결과 ${visible.length}명 / 전체 ${originalHeroes.length}명`;
     $('unlockProgress').textContent=`보유 캐릭터 ${originalHeroes.filter(hero=>isOwned(hero.id)).length} / ${originalHeroes.length}명`;
-    $('collectionGrid').innerHTML=visible.map((h:any)=>`<button type="button" class="collection-tile ${isOwned(h.id)?'owned':'locked'}" data-detail="${esc(h.id)}" aria-label="${esc(h.name)} 상세 정보"><div class="collection-art">${portraitMarkup(h,isOwned(h.id)?esc(h.symbol):'🔒')}</div><div class="collection-tile-foot"><strong>${esc(h.name)}</strong><span>${isOwned(h.id)?'보유':'미보유'}</span></div></button>`).join('')||'<p class="muted collection-empty">일치하는 캐릭터가 없습니다.</p>';
+    $('collectionGrid').innerHTML=visible.map((h:any)=>`<button type="button" class="collection-tile ${isOwned(h.id)?'owned':'locked'}" data-detail="${esc(h.id)}" aria-label="${esc(h.name)} 상세 정보"><div class="collection-art">${portraitMarkup(h,isOwned(h.id)?esc(h.symbol||'◈'):'🔒')}</div><div class="collection-tile-foot"><strong>${esc(h.name)}</strong><span>${isOwned(h.id)?'보유':'미보유'}</span></div></button>`).join('')||'<p class="muted collection-empty">일치하는 캐릭터가 없습니다.</p>';
   }
   let collectionDetailHero:PlayableHero|undefined;
   function renderCollectionDetailTab(tab:string):void {
@@ -578,12 +736,13 @@ import { bundledIdleSprites } from './idle-sprites';
       section.innerHTML=passiveDescriptions(PASSIVES[hero.id],true);
       return;
     }
-    const cards=cardGroups(hero.deck,hero.generatedCards);
+    if(extras(section,tab,hero,false))return;
+    const cards=cardGroups(hero.deck,hero.id==='ousia'?[]:hero.generatedCards);
     section.innerHTML=tab==='summary'
       ? `<h3>고정 덱 · ${hero.deck.length}장</h3><div class="detail-deck">${cards.map(({card,count})=>
-          `<div class="detail-card"><span>${esc(card.name)} · ${count}장</span></div>`).join('')}</div>`
+          `<div class="detail-card"><span>${esc(card.name)} · ${count}장</span>${origin(card)}${card.image?slotIllustration(card):''}</div>`).join('')}</div>`
       : `<div class="detail-deck">${cards.map(({card,count})=>
-          `<div class="detail-card"><span>${esc(card.name)} · ${count}장</span><small>${baseCardStats(card)}</small>${effectDescription(card.description,'효과 없음',true)}${flavorMarkup(card.flavor)}</div>`).join('')}</div>`;
+          `<div class="detail-card"><span>${esc(card.name)} · ${count}장</span><small>${baseCardStats(card)}</small>${origin(card,true)}${effectDescription(card.description,'효과 없음',true,card)}${flavorMarkup(card.flavor)}</div>`).join('')}</div>`;
   }
   function showCharacterDetail(id:string):void {
     const hero=collectionRoster.find(item=>item.id===id);
@@ -591,7 +750,7 @@ import { bundledIdleSprites } from './idle-sprites';
     collectionDetailHero=hero;
     $('characterDetailTitle').textContent=hero.name;
     $('characterDetailContent').innerHTML=`<div class="detail-head">
-      <div class="detail-portrait">${portraitMarkup(hero,esc(hero.symbol))}</div>
+      <div class="detail-portrait">${portraitMarkup(hero,esc(hero.symbol||'◈'))}</div>
       <div><span class="pill">${isOwned(hero.id)?'보유':'미보유'}</span><h3>${esc(hero.name)}${hero.realName?` (${esc(hero.realName)})`:''}</h3><p>${esc(hero.role)}</p>
         <div class="detail-stats"><span>체력 <b>${hero.maxHp}</b></span><span>최대 마력 <b>${hero.maxMana}</b></span><span>턴 종료 마력 회복 <b>${hero.id==='reaper'?'X':'+'+hero.manaRegen}</b></span><span>속도 <b>${hero.speed[0]}~${hero.speed[1]}</b></span></div>
       </div></div>
@@ -599,6 +758,7 @@ import { bundledIdleSprites } from './idle-sprites';
         <button type="button" class="ghost" data-collection-tab="summary" aria-controls="collectionDetailTab">요약</button>
         <button type="button" class="ghost" data-collection-tab="passives" aria-controls="collectionDetailTab">패시브</button>
         <button type="button" class="ghost" data-collection-tab="deck" aria-controls="collectionDetailTab">덱</button>
+        <button class="ghost" data-collection-tab="keywords">키워드</button><button class="ghost" data-collection-tab="summons" ${related[id]?'':'disabled'}>소환물</button><button disabled>감정 고조</button>${id==='ousia'?'<button class="ghost" data-collection-tab="gallery">갤러리</button>':''}
       </nav><section id="collectionDetailTab" class="detail-block"></section>`;
     renderCollectionDetailTab('summary');
     $('characterDetailPanel').classList.remove('hidden');
@@ -616,6 +776,41 @@ import { bundledIdleSprites } from './idle-sprites';
       showKeywordPopover(keyword);
     }else if(panel.contains(keywordPopover)&&!keywordPopover.contains(target))closeKeywordPopover();
   });
+  const overflow=document.createElement('div');
+  overflow.className='token-list hidden';
+  document.body.append(overflow);
+  let hideTimer=0;
+  for(const event of ['pointerover','focusin'])document.addEventListener(event,ev=>{
+    const el=ev.target as HTMLElement;
+    if(keywordPopover.contains(el)){clearTimeout(hideTimer);return;}
+    const token=el.closest<HTMLElement>('.token,[data-report-keyword]');
+    if(!token||token.closest('.unit-clipboard,#characterDetailContent')&&!token.matches('.token'))return;
+    clearTimeout(hideTimer);
+    if(token.matches('.more')){
+      closeKeywordPopover();
+      const box=token.getBoundingClientRect();
+      overflow.innerHTML=token.querySelector('template').innerHTML;
+      overflow.classList.remove('hidden');
+      overflow.style.left=Math.max(2,Math.min(innerWidth-overflow.offsetWidth-3,box.left))+'px';
+      overflow.style.top=Math.max(2,box.top-overflow.offsetHeight)+'px';return;
+    }
+    if(!unitDialog.open)document.body.append(keywordPopover);
+    if(keywordAnchor!==token)showKeywordPopover(token as HTMLButtonElement);
+  });
+  document.addEventListener('pointerout',ev=>{
+    if(!(ev.target as HTMLElement).closest('.token,.token-list,#reportKeywordPopover,[data-report-keyword]'))return;
+    clearTimeout(hideTimer);
+    hideTimer=window.setTimeout(()=>{
+      if(overflow.matches(':hover')||keywordPopover.matches(':hover'))return;
+      overflow.classList.add('hidden');
+      if(keywordAnchor&&!keywordAnchor.closest('.unit-clipboard,#characterDetailContent')&&!keywordAnchor.matches(':hover'))closeKeywordPopover();
+    },190);
+  });
+  document.addEventListener('click',ev=>{
+    if(keywordAnchor&&!unitDialog.open&&keywordPopover.parentElement===document.body&&!keywordPopover.contains(ev.target as Node))closeKeywordPopover();
+    overflow.classList.add('hidden');
+  });
+
   function formationLimit():number {
     return raidRoute?campaign.partyLimit(raidRoute.index,raidRoute.difficulty):6;
   }
@@ -630,12 +825,12 @@ import { bundledIdleSprites } from './idle-sprites';
     $('applyParty').disabled=!!partyError;
     $('partyPicker').innerHTML=originalHeroes.filter((h:any)=>locked?locked.includes(h.id):canDeploy(h.id)).map((h:any)=>{
       const idx=partyIds.indexOf(h.id);
-      return `<button type="button" class="roster-item ${idx>=0?'active':''}" data-party="${esc(h.id)}"${locked?' disabled':''}${idx<0&&partyIds.length>=limit?' aria-disabled="true"':''}><span class="roster-symbol">${esc(h.symbol)}</span><span class="roster-copy"><strong>${esc(h.name)}</strong><small>${h.role?esc(h.role)+" · ":""}속도 ${h.speed.join('~')}</small></span><span class="roster-action">${idx>=0?`<b class="order-marker">${idx+1}</b> 편성됨`:'+ 추가'}</span></button>`;
+      return `<button type="button" class="roster-item ${idx>=0?'active':''}" data-party="${esc(h.id)}"${locked?' disabled':''}${idx<0&&partyIds.length>=limit?' aria-disabled="true"':''}><span class="roster-symbol">${esc(h.symbol||'◈')}</span><span class="roster-copy"><strong>${esc(h.name)}</strong><small>${h.role?esc(h.role)+" · ":""}속도 ${h.speed.join('~')}</small></span><span class="roster-action">${idx>=0?`<b class="order-marker">${idx+1}</b> 편성됨`:'+ 추가'}</span></button>`;
     }).join('');
     const slotCounts=actionSlotCounts(partyIds.length,1);
     $('partyOrder').innerHTML=partyIds.map((id,i)=>{
       const h=originalHeroes.find((c:any)=>c.id===id);
-      return `<div class="order-item"><div class="order-number">${i+1}</div><div class="order-copy"><strong>${esc(h.symbol)} ${esc(h.name)}</strong><small>첫 턴 슬롯 ${slotCounts[i]}개 · 첫 턴 ${slotCounts[i]+2}장</small></div><div class="order-buttons"><button data-move="${esc(id)}" data-direction="up" title="앞으로" ${i===0?'disabled':''}>↑</button><button data-move="${esc(id)}" data-direction="down" title="뒤로" ${i===partyIds.length-1?'disabled':''}>↓</button><button data-party="${esc(id)}" title="편성 제외" ${locked?'disabled':''}>×</button></div></div>`;
+      return `<div class="order-item"><div class="order-number">${i+1}</div><div class="order-copy"><strong>${esc(h.symbol||'◈')} ${esc(h.name)}</strong><small>첫 턴 슬롯 ${slotCounts[i]}개 · 첫 턴 ${slotCounts[i]+2}장</small></div><div class="order-buttons"><button data-move="${esc(id)}" data-direction="up" title="앞으로" ${i===0?'disabled':''}>↑</button><button data-move="${esc(id)}" data-direction="down" title="뒤로" ${i===partyIds.length-1?'disabled':''}>↓</button><button data-party="${esc(id)}" title="편성 제외" ${locked?'disabled':''}>×</button></div></div>`;
     }).join('');
   }
   function saveRaidProgress():void {
@@ -819,11 +1014,15 @@ import { bundledIdleSprites } from './idle-sprites';
       const members=units.filter(u=>u.side===side);
       lane.style.setProperty('--rows',String(members.length));
       lane.dataset.count=String(members.length);
-      lane.innerHTML=members.map(u=>{
+      lane.innerHTML=members.map((u,i)=>{
+        const count=members.length
+        const column=count<3?0:(i%2?-1:1)*(enemy?-1:1)
+        const row=count<3?50+(i-(count-1)/2)*43:50+(Math.floor(i/2)-(Math.ceil(count/2)-1)/2)*(count>4?29:44)+(i%2?6:-6)+(count===3&&i===1?22:0)
+        const lift=u.summon.id==='bird'?6+(i%3)*2:0
         const slot=planning?(enemy?u.intents[0]:u.slots[0]):null;
-        const card=slot&&(enemy?slot.card:slot.autoCard);
+        const card=slot&&(enemy?slot.card:slot.cardUid?slot.autoCard:null);
         const label=card?esc(u.name+' · '+card.name+' · 속도 '+slot.speed):'';
-        return `<article class="battle-hero summon-unit">
+        return `<article class="battle-hero summon-unit" style="left:${50+column*24}%;top:${row-lift}%;width:${count<3?98:46}%" data-kind="${u.summon.id}">
           <div class="hero-slots">${card?`<div class="${enemy?'boss':'ally'}-action-wrap">
             <span class="hex-speed ${enemy?'enemy':'ally'}-hex">${slot.speed}</span>
             <button type="button" class="${enemy?'intent drop-intent':'slot equipped'} ${linked.has(slot.id)||slot.targetIntentId?'linked':''}" ${enemy?'data-intent':'data-slot'}="${esc(slot.id)}" data-auto aria-label="${label}"><span class="action-art">${slotIllustration(card)}</span></button></div>`:''}</div>
@@ -834,6 +1033,69 @@ import { bundledIdleSprites } from './idle-sprites';
       }).join('');
     }
   }
+  const origins=new Map<string,DOMRect>()
+  let showGeneration=0
+  function cancelShow(){
+    showGeneration++
+    $('battleArena').classList.remove('showtime')
+    $('battleArena').querySelectorAll('.stage-card').forEach(el=>el.remove())
+    for(const id of ['hand','battleArena','execute','autoAssign','clearSlot'])$(id).inert=false
+  }
+  async function stageShow(b,events){
+    const generation=showGeneration
+    const previous=new Map(origins)
+    origins.clear()
+    const arena=$('battleArena')
+    const instant=document.documentElement.classList.contains('reduced-motion')||matchMedia('(prefers-reduced-motion: reduce)').matches
+    if(instant)return
+    const controls=[$('hand'),arena,$('execute'),$('autoAssign'),$('clearSlot')]
+    controls.forEach(node=>node.inert=true)
+    arena.classList.add('showtime')
+    const paint=(units,live=false)=>{
+      for(const state of units??[]){
+        const unit=b.getUnit(state.id)
+        if(!unit)continue
+        const node=state.id==='boss'?$('bossVitals'):arena.querySelector('[data-unit="'+state.id+'"]')?.closest('.battle-hero')
+        const bar=node?.querySelector('.battle-unit-vitals')
+        if(bar)bar.outerHTML=battleVitals(live?unit:{...unit,...state},!live)
+      }
+    }
+    paint(events.find(e=>e.before)?.before)
+    try{
+      for(const entry of events){
+        if(generation!==showGeneration||game!==b||screen!=='battle')break
+        const sprite=arena.querySelector<HTMLElement>('[data-unit="'+entry.id+'"]')
+        if(!sprite)continue
+        const box=sprite.getBoundingClientRect(),base=arena.getBoundingClientRect()
+        if(entry.clock)for(const actor of [sprite,...Array.from(arena.querySelectorAll<HTMLElement>('[data-unit]')).filter(el=>b.getUnit(el.dataset.unit)?.summonerId===entry.id)]){
+          const old=previous.get(actor.dataset.unit),now=actor.getBoundingClientRect()
+          if(old)actor.animate([{translate:(old.x-now.x)+'px '+(old.y-now.y)+'px'},{translate:'0 0'}],{duration:580,easing:'ease-out'})
+        }
+        const card=document.createElement('div')
+        card.className='stage-card'
+        card.style.left=Math.max(122,Math.min(base.width-122,box.left+box.width/2-base.left))+'px'
+        card.style.bottom=Math.max(0,Math.min(base.height-165,base.bottom-box.top))+'px'
+        card.innerHTML=(entry.clock?'<img src="'+imageFor('HYPNOSIS')+'" alt="">':'')+'<b>'+esc(b.getUnit(entry.id).name)+'</b><strong>'+esc(entry.text)+'</strong><small>'+esc(entry.detail??'')+'</small>'
+        arena.append(card)
+        const nodes=[sprite,...(entry.targets??[]).map(id=>arena.querySelector('[data-unit="'+id+'"]')).filter(Boolean)]
+        nodes.forEach(n=>n.classList.add('stage-focus'))
+        if(entry.after){
+          await new Promise(done=>setTimeout(done,550))
+          if(generation===showGeneration&&game===b){
+            card.animate([{filter:'brightness(1.85)'},{filter:'brightness(1)'}],{duration:280})
+            paint(entry.after)
+          }
+        }
+        await new Promise(done=>setTimeout(done,entry.clock?720:850))
+        nodes.forEach(n=>n.classList.remove('stage-focus'));card.remove()
+      }
+    }finally{
+      if(generation===showGeneration){
+        if(game===b)paint(b.units(),true)
+        cancelShow()
+      }
+    }
+  }
   function renderCombatLog(length:number):void {
     $('combatLog').innerHTML=game.log.slice(Math.max(0,length-120),length).map((l:any)=>
       `<div class="log-entry"><span class="stamp">T${l.turn}</span> ${esc(l.text)}</div>`).join('');
@@ -841,7 +1103,7 @@ import { bundledIdleSprites } from './idle-sprites';
   function renderPlaybackFrame(frame:BattlePlaybackFrame,displayedHero:string):void {
     const previous=playbackFrame;
     playbackFrame=frame;
-    if(frame.event.type==='SUMMON_CREATED'){
+    if(frame.event.type==='SUMMON_CREATED'||frame.event.type==='AWAKEN'){
       const present=frame.units.filter(u=>u.hp>0).map(u=>({...game.getUnit(u.id),...u})).filter(u=>u.summon);
       renderFrontLines(present,false,new Map());
     }
@@ -849,18 +1111,41 @@ import { bundledIdleSprites } from './idle-sprites';
     for(const snapshot of frame.units){
       const old=previous?.units.find(unit=>unit.id===snapshot.id);
       if(old&&JSON.stringify(old)===JSON.stringify(snapshot))continue;
+      if(snapshot.id===displayedHero&&snapshot.id==='ousia')renderStudio(snapshot);
       const sprite=sprites.find(node=>node.dataset.unit===snapshot.id);
       if(!sprite)continue;
       const unit={...game.getUnit(snapshot.id),...snapshot};
       const article=sprite.closest('.battle-hero');
+      if(article&&snapshot.id!=='boss'&&!unit.summon&&article.classList.contains('enthralled')&&unit.side==='ALLY'){
+        article.classList.remove('enthralled')
+        const after=Array.from($('heroes').children).find(sibling=>{
+          const id=sibling.querySelector<HTMLElement>('[data-unit]')?.dataset.unit
+          return game.getUnit(id)?.formationIndex>unit.formationIndex
+        })
+        $('heroes').insertBefore(article,after??null)
+        article.querySelector('.hero-slots').replaceChildren()
+        if(frame.event.reason==='강제 각성')toast(unit.name+' · 강제 각성')
+        article.animate([{opacity:.25,translate:'80px 0'},{opacity:1,translate:'0 0'}],{duration:320})
+      }
+      if(unit.id==='quixote'){
+        const current=sprite.querySelector('img')?.getAttribute('src')
+        if(current!==idleSpritePath(unit))sprite.innerHTML=spriteMarkup(unit)
+      }
       sprite.classList.toggle('playback-fallen',snapshot.hp<=0);
       const vitals=article?.querySelector('.battle-unit-vitals');
+      const container=snapshot.id==='boss'?$('bossVitals'):article
+      const widths=Array.from(container?.querySelectorAll<HTMLElement>('.unit-health-fill')??[],el=>el.style.width)
       if(vitals)vitals.outerHTML=battleVitals(unit,true);
       if(snapshot.id==='boss')$('bossVitals').innerHTML=battleVitals(unit,true);
+      container?.querySelectorAll<HTMLElement>('.unit-health-fill').forEach((el,i)=>{
+        if(widths[i]&&widths[i]!==el.style.width)el.animate([{width:widths[i]},{width:el.style.width}],{duration:120})
+      })
       if(snapshot.id===displayedHero)renderBattleMana(unit);
       if(unitDialog.open&&inspectedUnit?.id===snapshot.id&&
         old?.keywords.EDEN_CHAIN?.potency!==snapshot.keywords.EDEN_CHAIN?.potency){
         inspectedUnit=unit;
+    unitDialog.querySelector<HTMLButtonElement>('[data-report-tab="summons"]').disabled=!(related[unit.id]||(unit.id==='boss'&&abra.active(game)));
+    unitDialog.querySelector<HTMLButtonElement>('[data-report-tab="keywords"]').hidden=!!unit.summon;
         const active=unitDialog.querySelector<HTMLElement>('[data-report-tab][aria-pressed="true"]');
         if(active?.dataset.reportTab==='passives')renderUnitReportTab('passives');
       }
@@ -868,9 +1153,11 @@ import { bundledIdleSprites } from './idle-sprites';
     if(previous?.logLength!==frame.logLength)renderCombatLog(frame.logLength);
   }
   function advanceAfterReview():void {
+    origins.clear()
+    if(reha.active(game))$('battleArena').querySelectorAll<HTMLElement>('[data-unit]').forEach(el=>origins.set(el.dataset.unit,el.getBoundingClientRect()))
     if(game.status==='REVIEW'&&!game.pendingDiscards.length)game.nextTurn();
     const selected=selectedSlot();
-    selectedSlotId=selected?.id??game.allies.find((unit:Combatant)=>unit.slots.length)?.slots[0]?.id??null;
+    selectedSlotId=selected?.id??game.allies.find((unit:Combatant)=>unit.side==='ALLY'&&unit.slots.length)?.slots[0]?.id??null;
     renderBattle();
   }
   function executeWithPlayback():void {
@@ -914,8 +1201,20 @@ import { bundledIdleSprites } from './idle-sprites';
   function renderBattleMana(hero:Combatant):void {
     $('manaDisplay').innerHTML=`<div class="mana-large"><span>마력</span><strong>${hero.mana} <small>/ ${hero.maxMana}</small></strong></div><div class="mana-track"><span style="width:${hero.maxMana?Math.max(0,100*hero.mana/hero.maxMana):0}%"></span></div>`;
   }
+  // Keep native trackpad gestures and scroll longer descriptions before moving the hand.
+  $('hand').addEventListener('wheel',(e:WheelEvent)=>{
+    const hand=$('hand')
+    if(e.ctrlKey||e.shiftKey||e.deltaX||!e.deltaY||hand.scrollWidth<=hand.clientWidth)return
+    const text=(e.target as Element).closest('.card-effect-text')
+    if(text&&(e.deltaY<0?text.scrollTop>0:text.scrollTop+text.clientHeight<text.scrollHeight-1))return
+    const step=e.deltaMode===1?16:e.deltaMode===2?hand.clientWidth:1
+    e.preventDefault()
+    hand.scrollLeft+=e.deltaY*step
+  },{passive:false})
   function renderBattle(){
+    if($('battleArena').classList.contains('showtime'))cancelShow()
     if(!game)return;
+    hideBothSlotInfos();
     if((game.status==='WON'||game.status==='LOST')&&!handledResult){
       handledResult=true;
       if(!trainingHeroId&&raidRoute&&game.status==='WON'){
@@ -941,6 +1240,8 @@ import { bundledIdleSprites } from './idle-sprites';
     $('turnBadge').textContent=`TURN ${game.turn}`;
     $('phaseBadge').textContent=`PHASE ${game.phase}`;
     $('bossVitals').innerHTML=battleVitals(game.boss);
+    $('bossSprite').classList.toggle('playback-fallen',game.boss.hp<=0);
+    $('bossSprite').classList.toggle('harpy',abra.active(game));
     $('bossSprite').innerHTML=spriteMarkup(game.boss);
     $('bossSprite').setAttribute('aria-label',`${game.boss.name} 전투 정보`);
     hoveredIntent=null;
@@ -949,14 +1250,23 @@ import { bundledIdleSprites } from './idle-sprites';
     // UI-only sort: never mutate intent IDs, linked slot IDs or execution order.
     $('intents').innerHTML=sortSlotsBySpeed(planning?game.boss.intents:[]).map((x:any,i:number)=>{
       const pair:any=linked.get(x.id);
-      return `<div class="boss-action-wrap"><span class="hex-speed enemy-hex">${x.speed}</span><div class="intent drop-intent ${pair?'linked':''}" role="button" tabindex="${planning?'0':'-1'}" data-intent="${esc(x.id)}" aria-label="적 슬롯 ${i+1}: ${x.card.enhanced?'강화 ':''}${esc(x.card.name)}${x.card.unclashable?', 합 불가능':''}, ${cardTypeLabel(x.card)}, 속도 ${x.speed}, ${x.card.type==='SPECIAL'?`마력 ${game.manaCost(game.boss,x.card)}`:`위력 ${game.previewPower(game.boss,x.card,game.intentTarget(x))}`}"><span class="action-art">${slotIllustration(x.card)}</span></div></div>`;
+      return `<div class="boss-action-wrap"><span class="hex-speed enemy-hex">${x.speed}</span><div class="intent drop-intent ${pair?'linked':''}" role="button" tabindex="${planning?'0':'-1'}" data-intent="${esc(x.id)}" aria-label="적 슬롯 ${i+1}: ${x.card.enhanced?'강화 ':''}${esc(x.card.name)}${x.card.unclashable?', 합 불가능':''}, ${cardTypeLabel(x.card)}, 속도 ${x.speed}, ${x.card.type==='SPECIAL'?`마력 ${game.manaCost(game.boss,x.card)}`:`위력 ${game.previewPower(game.boss,x.card,pair?game.getUnit(pair.ownerId):game.intentTarget(x))}`}"><span class="action-art">${slotIllustration(x.card)}</span></div></div>`;
     }).join('');
+    $('troupe').innerHTML=game.allies.filter(u=>u.side==='ENEMY').map(u=>{
+      const slots=sortSlotsBySpeed(planning?u.intents:[]).map((x:any)=>{
+        const pair:any=linked.get(x.id),t=pair?game.getUnit(pair.ownerId):game.intentTarget(x)
+        const label=x.card.name+' · '+cardTypeLabel(x.card,game.cardHitCount(u,x.card))+' · 위력 '+game.previewPower(u,x.card,t)+' · 속도 '+x.speed+' → '+(t?.name??'')
+        return '<div class="boss-action-wrap"><span class="hex-speed enemy-hex">'+x.speed+'</span><button class="intent drop-intent '+(pair?'linked':'')+'" data-intent="'+esc(x.id)+'" aria-label="'+esc(label)+'"><span class="action-art">'+slotIllustration(x.card)+'</span></button></div>'
+      }).join('')
+      return '<article class="battle-hero enthralled" style="order:'+u.formationIndex+'"><div class="hero-slots">'+slots+'</div><button class="hero-body unit-sprite" data-unit="'+u.id+'" aria-label="'+esc(u.name)+' 전투 정보">'+spriteMarkup(u)+'</button>'+battleVitals(u)+(planning?'<button class="direct-target" data-direct="'+u.id+'" aria-label="직접 공격">◎</button>':'')+'</article>'
+    }).join('')
     $('heroes').innerHTML=game.allies.map((u:Combatant,index:number)=>{
+      if(u.side==='ENEMY')return '';
       const depth=[2,0,1][index%3];
-      return `<article class="battle-hero ${selected?.ownerId===u.id?'selected':''} ${u.hp<=0?'fallen':''}" style="--unit-depth:${depth};--unit-scale:${[.9,.95,1][depth]}">
+      return `<article class="battle-hero ${selected?.ownerId===u.id?'selected':''} ${u.hp<=0?'fallen':''}" style="order:${index};--unit-depth:${depth};--unit-scale:${[.9,.95,1][depth]}">
       <div class="hero-slots">${sortSlotsBySpeed(planning?u.slots:[]).map((s:any,i:number)=>{
         const c=game.cardForSlot(s),intent=game.allIntents().find((it:any)=>it.id===s.targetIntentId);
-        return `<div class="ally-action-wrap"><span class="hex-speed ally-hex">${s.speed}</span><button type="button" class="slot ${selectedSlotId===s.id?'selected':''} ${c?'equipped':'empty'}" data-slot="${esc(s.id)}" draggable="${planning&&!!c}" ${!planning?'disabled':''} aria-label="${esc(u.name)} 슬롯 ${i+1}, 속도 ${s.speed}${c?`, ${esc(c.name)}, ${cardTypeLabel(c,game.cardHitCount(u,c))}, 위력 ${game.previewPower(u,c,intent?game.intentOwner(intent):game.getUnit(s.targetId??"boss"),intent)}`:', 카드 미장착'}${intent?', 합 연결됨':''}" title="${c?'보스 슬롯으로 드래그하여 합 연결':'클릭하여 손패 표시'}"><span class="action-art">${c?slotIllustration(c):'<span class="action-art-empty" aria-hidden="true">＋</span>'}</span></button></div>`;
+        return `<div class="ally-action-wrap"><span class="hex-speed ally-hex">${s.speed}</span><button type="button" class="slot ${selectedSlotId===s.id?'selected':''} ${c?'equipped':'empty'}" data-slot="${esc(s.id)}" draggable="${planning&&!!c}" ${!planning?'disabled':''} aria-label="${esc(u.name)} 슬롯 ${i+1}, 속도 ${s.speed}${c?`, ${esc(c.name)}, ${cardTypeLabel(c,game.cardHitCount(u,c))}, 위력 ${game.previewPower(u,c,intent?game.intentOwner(intent):game.getUnit(s.targetId??"boss"),intent)}`:', 카드 미장착'}${intent?', 합 연결됨':''}" title="${c?'적 슬롯에 드래그해 합 교체 또는 일방 공격':'클릭하여 손패 표시'}"><span class="action-art">${c?slotIllustration(c):'<span class="action-art-empty" aria-hidden="true">＋</span>'}</span></button></div>`;
       }).join('')}</div>
       <button type="button" class="hero-body unit-sprite" data-unit="${esc(u.id)}" aria-haspopup="dialog" aria-label="${esc(u.name)} 전투 정보">${spriteMarkup(u)}</button>
       ${battleVitals(u)}
@@ -964,27 +1274,38 @@ import { bundledIdleSprites } from './idle-sprites';
     }).join('');
     const hero=selectedHero();
     renderBattleMana(hero);
+    document.getElementById("hand").style.setProperty('--horse-art', 'url('+new URL(imageFor('ROSINANTE'),document.baseURI).href+')')
+    const advice=planning&&game.kw(hero,'ROSINANTE')?hero.advice:null
+    if(advice)document.querySelector('[data-intent="'+advice.intent+'"]')?.classList.add('advised')
+    renderStudio(hero)
+    const hand=$('hand')
+    const handLeft=hand.dataset.owner===hero.id?hand.scrollLeft:0
+    hand.dataset.owner=hero.id
     $('hand').innerHTML=hero.hand.length?hero.hand.map((original:CardDefinition,index:number)=>{
       const c:CardDefinition=game.effectiveCard(hero,original);
       const used=hero.slots.some((s:any)=>s.cardUid===c.uid);
       const special=c.type==='SPECIAL', cost=game.manaCost(hero,c);
       const power=special?null:game.finalPower(hero,c);
       const ammoError=game.useError(hero,c)||game.ammoAssignmentError(hero,c);
-      const hint=ammoError||(c.cast?liveCardDescription(c,false):'');
+      const recommended=advice&&c.uid===advice.uid
+      const hint=ammoError||(recommended?'현명한 조언 · '+advice.target+' · 예상 피해 '+advice.damage:forecast(c))||(c.cast?liveCardDescription(c,false):'');
       const offset=hero.hand.length>1 ? index*2/(hero.hand.length-1)-1 : 0;
-      return `<button class="hand-card ${used?'assigned':''} card-type-${c.type.toLowerCase()}" data-card="${esc(c.uid)}" ${hint?`title="${esc(hint)}"`:''} style="--fan-angle:${(offset*4).toFixed(2)}deg;--fan-drop:${(offset*offset*10).toFixed(2)}px" ${!planning||hero.hp<=0||ammoError?'disabled':''} aria-label="${esc(c.name)}, ${special?'':`위력 ${power}, `}마력 ${cost}${ammoError?`, ${esc(ammoError)}`:''}"><div class="card-title">${esc(c.name)}</div>${special ? specialMana(cost) : `<div class="card-power" title="최종 카드 위력">${power}</div><div class="card-mana" title="소모 마력">${cost}</div>`}<div class="card-type-label">${glyph[c.type]} ${cardTypeLabel(c,game.cardHitCount(hero,c))}</div><div class="card-effect-text">${effectDescription(c.id==='union-growing'||c.id==='union-tiny'?`기본 피해 ${c.power}\n${liveCardDescription(c,false)}`:liveCardDescription(c,false))}${flavorMarkup(c.flavor)}</div><div class="card-assignment">${ammoError?esc(ammoError):used?'장착됨 · 다른 슬롯으로 이동 가능':c.type==='SPECIAL'?'클릭하면 즉시 사용':'클릭하여 장착'}</div></button>`;
+      return `<button class="hand-card ${recommended?'advised':''} ${used?'assigned':''} card-type-${c.type.toLowerCase()}" data-card="${esc(c.uid)}" ${hint?`title="${esc(hint)}"`:''} style="--fan-angle:${(offset*4).toFixed(2)}deg;--fan-drop:${(offset*offset*10).toFixed(2)}px" ${!planning||hero.hp<=0||ammoError?'disabled':''} aria-label="${esc(c.name)}, ${special?'':`위력 ${power}, `}마력 ${cost}${ammoError?`, ${esc(ammoError)}`:''}"><div class="card-title">${esc(c.name)}</div>${special ? specialMana(cost) : `<div class="card-power" title="최종 카드 위력">${power}</div><div class="card-mana" title="소모 마력">${cost}</div>`}<div class="card-type-label">${glyph[c.type]} ${cardTypeLabel(c,game.cardHitCount(hero,c))}</div><div class="card-effect-text">${effectDescription(c.id==='union-growing'||c.id==='union-tiny'?`기본 피해 ${c.power}\n${liveCardDescription(c,false)}`:liveCardDescription(c,false),undefined,false,c)}${flavorMarkup(c.flavor)}</div><div class="card-assignment">${ammoError?esc(ammoError):c.generated&&city.key(c)==='rain'?'생성 카드 · 사용 후 소멸':used?'장착됨 · 다른 슬롯으로 이동 가능':c.type==='SPECIAL'?'클릭하면 즉시 사용':'클릭하여 장착'}</div></button>`;
     }).join(''):'<p class="muted">현재 손패가 없습니다.</p>';
+    hand.scrollLeft=handLeft;
     $('battleStage').textContent=planning?'행동 지정 단계':game.status==='REVIEW'?'턴 전투 결과':game.status==='WON'?'레이드 성공!':'레이드 실패';
     if(trainingHeroId){
       const stage=planning?'행동 지정 단계':game.status==='REVIEW'?'턴 결과':'훈련 종료';
       $('battleStage').textContent=`훈련 · ${hero.name} · ${stage}`;
     }
-    $('stageHelp').textContent=planning?'① 아군 슬롯 선택 → ② 일반 카드 장착 또는 특수 카드 즉시 발동 → ③ 적 슬롯으로 드래그해 합 연결':game.status==='REVIEW'?'효과 처리가 끝나면 다음 턴이 시작됩니다.':trainingHeroId?'다시 시작하거나 마법 소녀 화면으로 돌아갈 수 있습니다.':'편성 화면에서 새 전투를 시작할 수 있습니다.';
+    $('stageHelp').textContent=planning&&abra.active(game)?'아군 슬롯과 카드를 선택한 뒤 적 슬롯을 클릭하세요. 합 없이 슬롯 공격은 Shift + 클릭, 잔향 직접 공격은 ◎':planning?'① 아군 슬롯 선택 → ② 일반 카드 장착 또는 특수 카드 즉시 발동 → ③ 적 슬롯으로 드래그해 합 연결':game.status==='REVIEW'?'효과 처리가 끝나면 다음 턴이 시작됩니다.':trainingHeroId?'다시 시작하거나 마법 소녀 화면으로 돌아갈 수 있습니다.':'편성 화면에서 새 전투를 시작할 수 있습니다.';
     $('execute').classList.toggle('hidden',!planning);$('execute').disabled=!!game.pendingDiscards?.length;
     $('clearSlot').disabled=!planning||!selected?.cardUid;
     $('autoAssign').disabled=!planning||!!game.pendingDiscards?.length;
     $('targetBody').classList.toggle('hidden',!planning);
     renderCombatLog(game.log.length);
+    if(game.boss.curtain){$('battleStage').textContent='커튼콜 · 패배';$('stageHelp').textContent='커튼콜 · '+reha.C.curtain.flavor;}
+    if(game.boss.show?.length)void stageShow(game,game.boss.show.splice(0));
     renderDiscardChoice();
     for(const side of ['ally','enemy'] as const)hideSlotInfo(side);
     const focused=document.activeElement as HTMLElement;
@@ -1058,7 +1379,8 @@ import { bundledIdleSprites } from './idle-sprites';
       const owner=selectedHero();
       const card=owner.hand.find((c:any)=>c.uid===cardEl.dataset.card);
       if(card?.type==='SPECIAL'){
-        if((card.specialTarget??'SELF')==='SELF')useSpecial(owner.id,card.uid,owner.id);
+        if(city.key(card)==='repaint')showSpecialTargets(owner.id,card.uid)
+        else if((card.specialTarget??'SELF')==='SELF')useSpecial(owner.id,card.uid,owner.id);
         else showSpecialTargets(owner.id,card.uid);
         return;
       }
@@ -1068,6 +1390,9 @@ import { bundledIdleSprites } from './idle-sprites';
     }
     // Mouse/touch fallback: choose an enemy intent by click after slot selection.
     const intentEl=target.closest<HTMLElement>('[data-intent]');
+    if(intentEl&&ev.shiftKey&&selectedSlotId&&game.aimAtSlot(selectedSlotId,intentEl.dataset.intent!)){
+      toast('합 없이 해당 슬롯을 공격합니다.');renderBattle();return;
+    }
     if(intentEl){connectToIntent(selectedSlotId,intentEl.dataset.intent!);return;}
   });
   function useSpecial(ownerId:string,cardUid:string,targetId:string){
@@ -1085,6 +1410,10 @@ import { bundledIdleSprites } from './idle-sprites';
     const choices=game.units().filter((unit:Combatant)=>game.validTarget(owner,card,unit));
     $('specialTargetTitle').textContent=`[${card.name}] 효과 대상 선택`;
     $('specialTargetChoices').innerHTML=choices.map((u:any)=>`<button type="button" class="ghost special-target-choice" data-special-target="${esc(u.id)}">${esc(u.symbol||'◈')} ${esc(u.name)} (${u.hp}/${u.maxHp} HP)</button>`).join('');
+    if(city.key(card)==='repaint'){
+      $('specialTargetTitle').textContent='덧칠하기 · 교체할 물감 선택'
+      $('specialTargetChoices').innerHTML=city.colors.map((k,i)=>'<button class="ghost special-target-choice" data-special-target="'+k+'" '+(city.choices(owner).includes(k)?'':'disabled')+'>'+paintIcon(i)+names[i]+' '+amount(owner,i)+'/10</button>').join('')
+    }
     $('specialTargetPanel').classList.remove('hidden');
   }
   $('specialTargetPanel').addEventListener('click',ev=>{
@@ -1095,8 +1424,9 @@ import { bundledIdleSprites } from './idle-sprites';
   $('cancelSpecialTarget').addEventListener('click',()=>{pendingSpecial=null;$('specialTargetPanel').classList.add('hidden');});
   function connectToIntent(slotId:string|null,intentId:string){
     if(!slotId)return toast('먼저 아군 행동 슬롯을 선택해 주세요.');
-    const res=game.linkIntent(slotId,intentId);
-    if(!res.ok)toast(res.reason);else {selectedSlotId=slotId;toast('적 행동 슬롯에 합을 연결했습니다.');}
+    const res=game.manualTarget(slotId,intentId);
+    hideBothSlotInfos();
+    if(!res.ok)toast(res.reason);else {selectedSlotId=slotId;toast(res.clash?'적 행동 슬롯에 합을 연결했습니다.':'해당 슬롯에 일방 공격을 지정했습니다.');}
     renderBattle();
   }
   document.addEventListener('keydown', ev=>{
@@ -1150,6 +1480,7 @@ import { bundledIdleSprites } from './idle-sprites';
     if(!intent||screen!=='battle'||game.status!=='PLANNING')return;
     ev.preventDefault();const slotId=ev.dataTransfer?.getData('text/plain')||dragSlotId;
     document.querySelectorAll('.drag-over,.dragging').forEach(el=>el.classList.remove('drag-over','dragging'));
+    if(!dragSlotId||slotId!==dragSlotId)return;
     dragSlotId=null;connectToIntent(slotId,intent.dataset.intent!);
   });
   document.addEventListener('dragend',()=>{dragSlotId=null;document.querySelectorAll('.drag-over,.dragging').forEach(el=>el.classList.remove('drag-over','dragging'));});
@@ -1287,10 +1618,14 @@ import { bundledIdleSprites } from './idle-sprites';
     $('trainingRoster').innerHTML=originalHeroes.filter(hero=>hero.deck?.length&&canTrain(hero.id)).map(hero=>
       `<button type="button" class="ghost" data-training-hero="${esc(hero.id)}">${esc(hero.name)}${!isOwned(hero.id)?' · 개발용':''}</button>`).join('')||'<p>보유 캐릭터가 없습니다. OMEN을 클리어해 훈련 캐릭터를 해금하세요.</p>';
     if(raidProgress.developerUnlock)$('trainingRoster').insertAdjacentHTML('beforeend','<button type="button" class="ghost" data-training-duo>스카디 + 리퍼 · 동반 훈련</button>');
+    $('trainingRoster').insertAdjacentHTML('beforeend','<button type="button" class="ghost" data-training-trio>키호테 + 파벨 + 우시아 · 동반 훈련</button>');
     trainingDialog.showModal();
   });
   $('cancelTraining').addEventListener('click',()=>trainingDialog.close());
   $('trainingRoster').addEventListener('click',ev=>{
+    if(trainingDialog.open&&(ev.target as HTMLElement).closest('[data-training-trio]')){
+      trainingDialog.close();trainingHeroId='quixote';startBattle(['quixote','pavel','ousia'],3,TRAINING_ENCOUNTER);return;
+    }
     if(trainingDialog.open&&raidProgress.developerUnlock&&(ev.target as HTMLElement).closest('[data-training-duo]')){
       trainingDialog.close();trainingHeroId='skadi';startBattle(['skadi','reaper'],2,TRAINING_ENCOUNTER);return;
     }

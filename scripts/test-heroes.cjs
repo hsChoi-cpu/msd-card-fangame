@@ -20,9 +20,9 @@ function play(g,owner,id,target){
 }
 function finish(g){g.resolveTurn();assert.equal(g.status,'REVIEW');g.nextTurn();}
 assert.deepEqual(HEROES.map(h=>[h.id,h.maxHp,h.maxMana,h.manaRegen,h.speed]),[
-  ['zeta',95,40,4,[1,5]],['yvonne',112,16,3,[2,5]],['xenia',102,18,2,[3,6]],['whitney',120,20,2,[3,6]],['veronica',130,20,3,[2,6]],['union',100,25,1,[1,5]],['ts',110,27,3,[5,8]],['skadi',115,26,2,[2,6]],['reaper',104,24,0,[1,6]]
+  ['zeta',95,40,4,[1,5]],['yvonne',112,16,3,[2,5]],['xenia',102,18,2,[3,6]],['whitney',120,20,2,[3,6]],['veronica',130,20,3,[2,6]],['union',100,25,1,[1,5]],['ts',110,27,3,[5,8]],['skadi',115,26,2,[2,6]],['reaper',104,24,0,[1,6]],['quixote',120,29,2,[2,6]],['pavel',128,30,3,[2,6]],['ousia',116,28,3,[2,5]]
 ]);
-assert.deepEqual(HEROES.map(h=>[h.deck.length,new Set(h.deck.map(c=>c.id)).size]),[[10,8],[10,6],[10,7],[10,9],[10,7],[10,6],[10,6],[10,6],[10,6]]);
+assert.deepEqual(HEROES.map(h=>[h.deck.length,new Set(h.deck.map(c=>c.id)).size]),[[10,8],[10,6],[10,7],[10,9],[10,7],[10,6],[10,6],[10,6],[10,6],[10,8],[10,8],[10,7]]);
 assert.deepEqual(HEROES[0].deck.map(c=>[c.power,c.manaCost]).slice(0,7),[[11,1],[11,1],[13,2],[13,2],[15,3],[14,1],[10,0]]);
 assert.deepEqual(HEROES[1].deck.map(c=>[c.power,c.manaCost]),[[12,2],[12,2],[12,2],[11,1],[11,1],[12,1],[12,1],[0,2],[0,2],[0,5]]);
 assert.ok(!template('zeta-breath'));

@@ -48,12 +48,12 @@ test('기어 단계별 문턱을 넘으면 여러 슬롯이 있어도 1단계 �
     assert.equal(b.kw(u,GEAR),level+1);
     assert.deepEqual(u.slots.map(s=>s.speed),[threshold,threshold]);
     assert.deepEqual(u.speed,[base+5,base+8]);
-    const expected=level===4?99:u.keywords.HASTE.count;
+    const expected=level===4?99:1;
     assert.equal(u.keywords.HASTE.count,expected);
     assert.equal(b.speedFor(u),(base+5)+b.kw(u,'HASTE'));
     if(level===4){
       b.endTurn();b.startTurn();
-      assert.equal(u.keywords.HASTE.count,99);
+      assert.equal(u.keywords.HASTE.count,98);
       assert.equal(b.log.filter(entry=>entry.text.includes('최초 기어 5 도달')).length,1);
     }
   }

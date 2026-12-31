@@ -1,3 +1,5 @@
+import './reha';
+import './abraxas';
 import '../styles.css';
 import './xenia';
 import './whitney';
@@ -6,6 +8,8 @@ import './ts-character';
 import './v690-data';
 import './skadi-reaper';
 import './summons';
+import './v610-data';
+import './city';
 import './heroes';
 import './engine';
 import './abaddon';

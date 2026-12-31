@@ -13,7 +13,7 @@ interface CardEffect extends Partial<EffectAction> {trigger:EffectTrigger;scope?
 interface CardDefinition {unclashable?:boolean;otherAlly?:boolean;freeHand?:boolean;pendingReturn?:boolean;reactionSpent?:boolean;wardIntercept?:string;id:string;name:string;type:CardType;power:number;manaCost?:number;description?:string;flavor?:string;effects:CardEffect[];uid?:string;image?:string|null;hitCount?:number;variableHits?:boolean;generated?:boolean;recycleGenerated?:boolean;costModifier?:number;enhanced?:boolean;reactiveGuard?:boolean;expiresAtTurnEnd?:boolean;randomCast?:'attack'|'multi'|'defense';cast?:{turn:number;trigger?:EffectTrigger;keyword?:KeywordId;target?:'SELF'|'ENEMY';potency?:number;count?:number};specialTarget?:'SELF'|'ALLY'|'ENEMY'|'ANY'}
 interface HeroTemplate {id:string;name:string;realName?:string;role:string;symbol:string;maxHp:number;speed:number[];color:string;deck:CardDefinition[];portrait?:string;sprite?:string}
 interface BattleEvent {type:string;turn:number;order:number;[key:string]:any}
-interface AlliedActionSlot {autoCard?:CardDefinition;targetId?:string;targetSlotId?:string;id:string;ownerId:string;speed:number;cardUid:string|null;targetIntentId:string|null}
+interface AlliedActionSlot {autoCard?:CardDefinition;targetId?:string;targetSlotId?:string;targetSlotSpeed?:number;id:string;ownerId:string;speed:number;cardUid:string|null;targetIntentId:string|null}
 interface BossIntent {id:string;ownerId?:string;speed:number;card:CardDefinition;targetId?:string;targetSlotId?:string}
 // UI and battle logic share the following run-time shape; further refinement is safe as rules stabilize.
 interface Combatant {side?:Side;summon?:SummonDefinition;summonerId?:string;bornTurn?:number;firstAction?:number;id:string;name:string;hp:number;maxHp:number;speed:number[];keywords:Record<string,KeywordInstance>;pending:PendingKeyword[];counter:any;evadeSource:any;deck?:CardDefinition[];hand?:CardDefinition[];discard?:CardDefinition[];exhaust?:CardDefinition[];slots?:any[];intents?:BossIntent[];role?:string;symbol?:string;color?:string;portrait?:string;sprite?:string;maxMana?:number;mana?:number;manaRegen?:number;usedThisTurn?:number;lastTurnUsed?:number;passive?:CardDefinition;passives?:CardDefinition[];[key:string]:any}
@@ -52,6 +52,7 @@ interface BossBattleContext {
 }
 
 interface BossEncounter {
+  copyPreviewState?:(from:Combatant,to:Combatant)=>void;
   outcome?:(battle:FieldContext)=>'WON'|'LOST'|undefined;
   fixedParty?: readonly string[];
   name: string;
@@ -90,6 +91,7 @@ interface HeroEffectContext {
   attackUse?:AttackUse;
 }
 interface HeroBattleContext extends BossBattleContext {
+  support?(target:Combatant,provider:Combatant):void;
   auditEffect<T>(owner:Combatant|undefined,label:string,run:()=>T):T;
   keywordLabel(id:string):string;
   rng(): number;

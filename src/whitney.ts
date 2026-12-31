@@ -215,7 +215,7 @@
     deck:[punch,punch,combo,uppercut,counter,kick,feint,sprint,stance,spear],
     generatedCards:[swap],passives:[augmentation,morale,followUp],keywords:[arm,leg],rules
   };
-  const api={hero,keywords,noteAugmentation,protectedKeyword:(id:KeywordId)=>id===arm||id===leg};
+  const api={remaining:(b:any,u:any)=>Number(extraAttackTurn.get(u)!==b.turn),hero,keywords,noteAugmentation,protectedKeyword:(id:KeywordId)=>id===arm||id===leg};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.Whitney=api;
 })(typeof window!=='undefined'?window:globalThis);

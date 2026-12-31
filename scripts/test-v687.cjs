@@ -152,14 +152,14 @@ test('새 저장에서 첫 OMEN만 접근, 캐릭터 미보유 및 고정 편성
     assert.equal(isUnlocked(fresh,i,level),i===0&&level==='OMEN');
   }
   assert.equal(fresh.developerUnlock,undefined);
-  for(const h of HEROES)assert.equal(isHeroUnlocked(fresh,h.id),false);
+  for(const h of HEROES)assert.equal(isHeroUnlocked(fresh,h.id),['quixote','pavel','ousia'].includes(h.id));
   const g=new RaidBattle(()=>.4,{encounter:bosses[0].encounters.OMEN});
   assert.deepEqual(g.allies.map(u=>u.id),['zeta','yvonne','xenia']);
 });
 
 test('실제 OMEN 클리어만 캐릭터 해금, 정상 저장과 개발 해금 복원',()=>{
   let p=readProgress({developerUnlock:true});
-  for(const id of HEROES.map(h=>h.id))assert.equal(isHeroUnlocked(p,id),false);
+  for(const id of HEROES.map(h=>h.id))assert.equal(isHeroUnlocked(p,id),['quixote','pavel','ousia'].includes(id));
   p=recordClear(p,1,'OMEN');
   assert.equal(isHeroUnlocked(p,'whitney'),true);assert.equal(isHeroUnlocked(p,'zeta'),false);
   p=recordClear(p,0,'OMEN');
