@@ -292,7 +292,15 @@
      case 'star':for(const v of all){if(!v.summon)b.restoreMana(v,5);apply(v,'MANA_EFFICIENCY',1);next(v,'HASTE',2);next(v,'BREATH',3,2)}break
      case 'kiss':heal(b,u,t,20);apply(t,'POWER_UP',3);apply(t,'DAMAGE_UP',3);apply(t,'BLESSING',1);next(t,'ATTACK_UP',2);break
      case 'field':
-      if(!seal(u))for(let j=0;j<3&&b.canSummon(u,bird);j++)b.summon(u,bird)
+      if(!seal(u)){
+        const flock=[]
+        for(let j=0;j<3&&b.canSummon(u,bird);j++){
+          const v=b.summon(u,bird);v.firstAction=b.turn;b.front.prepare(v);flock.push(v)
+        }
+        // A mind-controlled cast happens before enemy slots exist; startTurn plans the whole front line afterwards.
+        const speed=v=>(v.slots[0]??v.intents[0])?.speed??0
+        if(!b.directing)for(const v of flock.sort((a,z)=>speed(z)-speed(a)))b.front.plan(v)
+      }
       b.friends(u).forEach(v=>apply(v,'HASTE',1));break
      case 'guernica':enemies.forEach(v=>apply(v,'VULNERABLE',1));break
     }

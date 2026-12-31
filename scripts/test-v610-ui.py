@@ -84,6 +84,13 @@ with sync_playwright() as p:
   page.wait_for_function("updates.some(a=>a[0]&&a.slice(1).join()==='적색,황색,청색')",timeout=10000)
   page.wait_for_function("updates.some(a=>a.slice(1).join()==='빈칸,빈칸,빈칸')",timeout=10000)
   print('atelier passed')
+  page.reload();c('#openCollection');train('ousia')
+  e("""()=>{const o=g.allies[0];o.mana=o.maxMana;window.field=g.createCard(o,CityData.cards.field).uid}""")
+  c('[data-slot^=ousia]');page.locator('[data-card="'+e('field')+'"]').first.click()
+  page.wait_for_selector('#allyFront [data-kind=bird]')
+  assert page.locator('#allyFront [data-kind=bird] [data-auto]').count()==3
+  if os.getenv('QA_SHOTS'):page.wait_for_timeout(300);page.screenshot(path='../birds.png')
+  print('birds passed')
   page.reload();c('#openCollection');train('pavel')
   assert page.locator('[data-token="CONCEALED_NEEDLE"]').count()==1
   page.reload();c("#openCollection");c("#openTraining");c("[data-training-trio]")

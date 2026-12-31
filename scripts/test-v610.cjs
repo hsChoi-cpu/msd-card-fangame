@@ -174,4 +174,22 @@ test('each work resolves',()=>{
    if(w.card===C.redRoom)eq(b.boss.keywords.BURN.count,5)
  }
 })
+test('birds act on the turn they are summoned',()=>{
+ const b=fight(O),o=b.allies[0],s=o.slots[0],i=b.boss.intents[0]
+ const c=b.createCard(o,C.yellow);ok(b.assignCard(s.id,c.uid,i.id).ok)
+ ok(play(b,o,C.field).ok);eq(b.summons.length,3)
+ for(const v of b.summons){
+  eq(v.slots.length,1);ok(v.slots[0].speed>=4&&v.slots[0].speed<=7);eq(v.slots[0].targetId,'boss');eq(v.slots[0].targetIntentId,null)
+ }
+ eq(s.targetIntentId,i.id)
+ const birds=b.summons.slice();b.resolveTurn()
+ for(const v of birds)ok(b.events.some(e=>e.turn===1&&e.ownerId===v.id&&e.type!=='SUMMON_CREATED'),v.id)
+ eq(b.summons.length,3);b.startTurn();ok(b.summons.every(v=>v.slots.length===1))
+ b.endTurn();eq(b.summons.length,0)
+})
+test('new birds clash with free enemy slots only once',()=>{
+ const b=fight(O),o=b.allies[0];play(b,o,C.field)
+ const links=b.summons.map(v=>v.slots[0].targetIntentId).filter(Boolean)
+ eq(links,[b.boss.intents[0].id])
+})
 console.log('V6.10.0',n,'시나리오 통과')

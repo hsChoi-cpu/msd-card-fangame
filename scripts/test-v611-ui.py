@@ -29,7 +29,17 @@ with sync_playwright() as p:
   assert e('g.boss.hp===720 && bossSprite.querySelector("img").naturalWidth===1254')
   c('#bossSprite');c('[data-report-tab=keywords]')
   assert page.locator('#unitReportBody details').count()==3
+  for id in ['HYPNOSIS','HYPNOTIZED']:
+   assert page.locator('#unitReportBody [data-report-keyword='+id+']').count()>0
+  c('[data-report-tab=passives]')
+  for id in ['HYPNOSIS','HYPNOTIZED','STAGE']:assert page.locator('#unitReportBody [data-report-keyword='+id+']').count()>0
+  if os.getenv('QA_SHOTS'):page.screenshot(path='../passives.png')
   c('[data-report-tab=deck]');assert 'Shall we dance?' in page.inner_text('#unitReportBody')
+  link=page.locator('#unitReportBody [data-report-keyword=HYPNOSIS]:visible').first
+  assert 'underline' in link.evaluate('n=>getComputedStyle(n).textDecorationLine')
+  link.click();page.wait_for_selector('#reportKeywordPopover:visible');assert '최면' in page.inner_text('#reportKeywordPopover')
+  page.keyboard.press('Escape')
+  if not page.locator('#closeUnitDetail').is_visible():c('#bossSprite')
   c('#closeUnitDetail')
   e("""()=>{let [q,p,o]=g.allies;g.apply(q,'SHIELD',{potency:40});Reha.hypnosis(g,p,10);Reha.hypnosis(g,o,10)}""")
   c('#autoAssign')

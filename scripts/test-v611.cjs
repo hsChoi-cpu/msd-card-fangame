@@ -158,4 +158,29 @@ for(const hero of HEROES)test('side '+hero.id,()=>{
  A.ok(!b.friendlySlots().some(s=>s.ownerId===u.id))
  b.autoAssign();b.resolveTurn();A.ok(b.units().every(u=>Number.isFinite(u.hp)))
 })
+test('controlled Ousia birds act on the summon turn',()=>{
+ for(const n of [.01,.4,.73]){
+  const b=fight(n),o=b.allies[2];lock(b,o);o.hand=[];for(let i=0;i<3;i++)b.createCard(o,art.field)
+  next(b)
+  A.equal(b.summons.length,3)
+  for(const v of b.summons){
+   A.equal(v.side,'ENEMY');A.equal(v.slots.length,0);A.equal(v.intents.length,1)
+   A.equal(b.getUnit(v.intents[0].targetId).side,'ALLY')
+  }
+  const links=b.friendlySlots().map(s=>s.targetIntentId).filter(Boolean)
+  A.equal(new Set(links).size,links.length)
+  b.autoAssign();b.resolveTurn();A.ok(b.units().every(u=>Number.isFinite(u.hp)))
+ }
+})
+test('Reha keyword links',()=>{
+ const src=require('node:fs').readFileSync('src/references.ts','utf8'),m={exports:{}}
+ new Function('exports',require('typescript').transpile(src,{module:'CommonJS'}))(m.exports)
+ const refs=m.exports.references,ids={'최면 상태':'HYPNOTIZED','최면':'HYPNOSIS','표식-무대의 주인공':'STAGE'}
+ const texts=[...Object.values(C).map(c=>[c.id,c.description]),...Object.entries(R.keywords).map(([id,k])=>[id,k.tooltip])]
+ for(const [id,text] of texts){
+  const want=[...text.matchAll(/표식-무대의 주인공|최면 상태|최면/g)].map(x=>[x.index,x[0],ids[x[0]]])
+  A.deepEqual((refs[id]??[]).filter(r=>Object.values(ids).includes(r[2])),want,id)
+  for(const [i,label] of refs[id]??[])A.equal(text.substr(i,label.length),label)
+ }
+})
 console.log('V6.11.0',count,'시나리오 통과')
