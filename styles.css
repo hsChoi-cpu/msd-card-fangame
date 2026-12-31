@@ -1167,7 +1167,6 @@ body.battle-active #enemyFront:has([data-kind=scent]):not(:has([data-kind]:not([
 }
 #enemyFront[data-count="3"] [data-kind=scent]:first-child,
 #enemyFront[data-count="1"] [data-kind=scent]{grid-column:1/-1}
-body.battle-active #enemyFront .summon-unit[data-kind=scent] .direct-target{right:0;top:0}
 body.battle-active #enemyFront .summon-unit[data-kind=scent] .unit-keywords{--size:min(22px,calc(89cqw / var(--cols)))}
 body.battle-active #enemyFront[data-count="2"]:has([data-kind=scent]){--action-slot-size:26px}
 body.battle-active #enemyFront[data-count="3"]:has([data-kind=scent]){transform:translateY(8%)}

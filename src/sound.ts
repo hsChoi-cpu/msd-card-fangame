@@ -9,8 +9,8 @@ const recipes:Record<SoundName,{tones?:Tone[];noises?:Noise[]}>={
   card:{noises:[{filter:'bandpass',from:2600,to:1200,length:.08,gain:.55}]},
   swing:{noises:[{filter:'bandpass',from:700,to:2400,length:.11,gain:.75}]},
   clash:{
-    tones:[{wave:'square',from:1480,to:1180,length:.24,gain:.07},{wave:'triangle',from:2350,to:2100,length:.32,gain:.12},{wave:'sine',from:170,to:60,length:.16,gain:.4}],
-    noises:[{filter:'highpass',from:3200,length:.09,gain:.3}]
+    tones:[{wave:'square',from:760,to:560,length:.26,gain:.08},{wave:'triangle',from:1180,to:980,length:.36,gain:.14},{wave:'sine',from:125,to:42,length:.3,gain:.55}],
+    noises:[{filter:'lowpass',from:2600,to:600,length:.14,gain:.4}]
   },
   hit:{tones:[{wave:'sine',from:190,to:62,length:.13,gain:.5}],noises:[{filter:'lowpass',from:2400,to:500,length:.1,gain:.42}]},
   heavy:{tones:[{wave:'sine',from:150,to:38,length:.28,gain:.7},{wave:'square',from:90,to:40,length:.12,gain:.12}],noises:[{filter:'lowpass',from:3200,to:260,length:.22,gain:.6}]},

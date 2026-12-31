@@ -68,6 +68,13 @@ with sync_playwright() as p:
    c('#bossSprite');c('[data-report-tab=keywords]');c('#unitReportBody summary')
    assert e("[...document.querySelectorAll('#unitReportBody .key-detail')].every(k=>k.scrollWidth<=k.clientWidth+1)")
    c('#closeUnitDetail');print(w,'drag and report OK')
+  # A scent has no separate target button; its slot takes both clicks and drops.
+  scent=page.locator('#enemyFront [data-kind="scent"]')
+  assert scent.count()==1 and scent.locator('.direct-target').count()==0
+  aimed="g.getUnit(g.allies[2].slots[0].targetId)?.summon?.id==='scent'"
+  slots[2].click();scent.locator('[data-intent]').click();assert e(aimed)
+  slots[2].drag_to(attack);assert not e(aimed)
+  slots[2].drag_to(scent.locator('[data-intent]'));assert e(aimed)
   e("()=>{g.boss.hp=1;delete g.boss.keywords.FLIGHT}")
   c('#execute');page.wait_for_selector('#returnToRaid:not(.hidden)',timeout=25000)
   assert e("g.status==='WON'&&bossSprite.classList.contains('playback-fallen')")

@@ -1082,7 +1082,7 @@ import { bundledIdleSprites } from './idle-sprites';
             <button type="button" class="${enemy?'intent drop-intent':'slot equipped'} ${linked.has(slot.id)||slot.targetIntentId?'linked':''}" ${enemy?'data-intent':'data-slot'}="${esc(slot.id)}" data-auto aria-label="${label}"><span class="action-art">${slotIllustration(card)}</span></button></div>`:''}</div>
           <button type="button" class="unit-sprite hero-body" data-unit="${esc(u.id)}" aria-label="${esc(u.name)} 전투 정보" aria-haspopup="dialog">${spriteMarkup(u)}</button>
           ${battleVitals(u)}
-          ${enemy&&planning?`<button class="direct-target" data-direct="${esc(u.id)}" title="합 없이 공격" aria-label="${esc(u.name)} 직접 공격">◎</button>`:''}
+          ${enemy&&planning&&u.summon.id!=='scent'?`<button class="direct-target" data-direct="${esc(u.id)}" title="합 없이 공격" aria-label="${esc(u.name)} 직접 공격">◎</button>`:''}
         </article>`;
       }).join('');
     }
