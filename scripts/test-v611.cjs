@@ -175,11 +175,12 @@ test('controlled Ousia birds act on the summon turn',()=>{
 test('Reha keyword links',()=>{
  const src=require('node:fs').readFileSync('src/references.ts','utf8'),m={exports:{}}
  new Function('exports',require('typescript').transpile(src,{module:'CommonJS'}))(m.exports)
- const refs=m.exports.references,ids={'최면 상태':'HYPNOTIZED','최면':'HYPNOSIS','표식-무대의 주인공':'STAGE'}
+ const refs=m.exports.references,ids={'최면 상태':'HYPNOTIZED','최면':'HYPNOSIS','표식-무대의 주인공':'STAGE','속박':'BIND','신속':'HASTE','위력 증가':'POWER_UP','출혈':'BLEED',
+  '사고 분산':'DISTRACTION','마비':'PARALYSIS','보호막':'SHIELD','보호':'PROTECTION','공격력 증가':'ATTACK_UP','피해량 증가':'DAMAGE_UP'}
  const texts=[...Object.values(C).map(c=>[c.id,c.description]),...Object.entries(R.keywords).map(([id,k])=>[id,k.tooltip])]
  for(const [id,text] of texts){
-  const want=[...text.matchAll(/표식-무대의 주인공|최면 상태|최면/g)].map(x=>[x.index,x[0],ids[x[0]]])
-  A.deepEqual((refs[id]??[]).filter(r=>Object.values(ids).includes(r[2])),want,id)
+  const want=[...text.matchAll(new RegExp(Object.keys(ids).join('|'),'g'))].map(x=>[x.index,x[0],ids[x[0]]])
+  A.deepEqual(refs[id]??[],want,id)
   for(const [i,label] of refs[id]??[])A.equal(text.substr(i,label.length),label)
  }
 })

@@ -32,7 +32,7 @@ with sync_playwright() as p:
   for id in ['HYPNOSIS','HYPNOTIZED']:
    assert page.locator('#unitReportBody [data-report-keyword='+id+']').count()>0
   c('[data-report-tab=passives]')
-  for id in ['HYPNOSIS','HYPNOTIZED','STAGE']:assert page.locator('#unitReportBody [data-report-keyword='+id+']').count()>0
+  for id in ['HYPNOSIS','HYPNOTIZED','STAGE','HASTE','POWER_UP']:assert page.locator('#unitReportBody [data-report-keyword='+id+']').count()>0
   if os.getenv('QA_SHOTS'):page.screenshot(path='../passives.png')
   c('[data-report-tab=deck]');assert 'Shall we dance?' in page.inner_text('#unitReportBody')
   link=page.locator('#unitReportBody [data-report-keyword=HYPNOSIS]:visible').first
