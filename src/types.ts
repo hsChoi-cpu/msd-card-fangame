@@ -158,6 +158,8 @@ type Side = 'ALLY'|'ENEMY';
 interface SummonDefinition {
   id:string; name:string; maxHp:number; speed:[number,number]; limit?:number;
   sprite?:string; passives:CardDefinition[]; cards:CardDefinition[]; pattern:string;
+  /** Equipped instead when a unit finds no slot it is allowed to attack. */
+  fallback?:CardDefinition;
   chooseCard?:(battle:FieldContext,unit:Combatant)=>CardDefinition;
   chooseTarget?:(battle:FieldContext,unit:Combatant,candidates:Combatant[])=>Combatant;
   cancelOnDeath?:boolean; followDeath?:boolean;

@@ -45,10 +45,18 @@ with sync_playwright() as p:
   assert 'mounted' in page.get_attribute('[data-unit="quixote"] img','src')
   c('[data-unit="quixote"]');assert '40/40' in page.inner_text('#unitReportVitals')
   c('[data-report-tab="summons"]');assert '뒷발차기' in page.inner_text('#unitReportBody')
+  body=page.inner_text('#unitReportBody');assert '가다듬기' in body and '방어 · 위력 5' in body and '보호 1 얻음. 다음 턴 시작 시 위력 증가 1 얻음.' in body
+  assert page.locator('#unitReportBody [data-report-keyword="c:v610-compose"]').count()>=1
   page.keyboard.press('Escape')
   c('.hand-card:has-text("가라!")')
   assert 'mounted' not in page.get_attribute('[data-unit="quixote"] img','src')
   assert page.locator('[data-kind="rocinante"]').count()==1
+  # No slower enemy slot: the guard card is on its slot and in its tooltip.
+  e("()=>{const h=g.summons[0];g.boss.intents.forEach(i=>i.speed=99);g.front.prepare(h);g.front.plan(h)}")
+  page.locator('#heroes [data-slot]').first.click()
+  page.hover('[data-kind="rocinante"] [data-slot]')
+  tip=page.inner_text('#allySkillInfo');assert '가다듬기' in tip and '위력 5' in tip,tip
+  if os.getenv('IDLE_SHOTS'):page.screenshot(path=os.getenv('IDLE_SHOTS')+'/compose.png')
   print('rider passed')
   page.reload();c('#openCollection');train('ousia')
   page.hover('.canvas-strip');assert page.locator('.canvas-strip aside div').count()==10

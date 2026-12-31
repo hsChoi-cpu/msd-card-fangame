@@ -11,7 +11,7 @@ const hurt=(b,u,n)=>b.dealEffectDamage(b.boss,u,n,{exact:true})
 const link=(b,q,c,power)=>{const s=q.slots[0],i=b.boss.intents[0];i.card.power=power;s.cardUid=b.createCard(q,c).uid;s.targetIntentId=i.id;b.resolveLinked(s,i)}
 let n=0
 function test(label,run){try{run();n++}catch(e){console.error(label);throw e}}
-test('data',()=>{eq(Object.keys(C).length,39);for(const c of Object.values(C))eq(validateCard(c),[])})
+test('data',()=>{eq(Object.keys(C).length,40);for(const c of Object.values(C))eq(validateCard(c),[])})
 test('combined health, shield, recover, overkill, force dismount',()=>{
  const b=fight(Q),q=b.allies[0];eq([q.hp,q.maxHp,b.summons.length],[160,160,0]);ok(q.slots[0].speed>=6&&q.slots[0].speed<=10)
  b.apply(q,'SHIELD',{potency:3});hurt(b,q,28);eq([q.hp,q.horseHp],[135,15])
@@ -191,5 +191,28 @@ test('new birds clash with free enemy slots only once',()=>{
  const b=fight(O),o=b.allies[0];play(b,o,C.field)
  const links=b.summons.map(v=>v.slots[0].targetIntentId).filter(Boolean)
  eq(links,[b.boss.intents[0].id])
+})
+// Rocinante only charges slower slots; without one it steadies itself instead of idling.
+const slower=(b,h,speed)=>{for(const i of b.boss.intents)i.speed=speed;b.front.prepare(h);const a=h.slots[0]??h.intents[0];b.front.plan(h);return a}
+test('rocinante compose replaces an idle turn',()=>{
+ const b=fight(Q),q=b.allies[0];play(b,q,C.release);const h=b.summons[0]
+ let s=slower(b,h,1);eq([s.autoCard.id,s.cardUid],[C.charge.id,s.autoCard.uid]);ok(s.targetIntentId)
+ s=slower(b,h,99);eq([s.autoCard.id,s.cardUid,s.targetId],[C.compose.id,s.autoCard.uid,h.id]);ok(!s.targetIntentId&&!s.targetSlotId)
+ eq(h.speed,[5,8]);ok(s.autoCard!==C.compose&&!C.compose.uid)
+ b.boss.intents=[];s.speed=9;const hp=b.boss.hp
+ b.resolveAlly(s);eq([b.kw(h,'PROTECTION'),b.kw(h,'SHIELD'),b.kw(h,'POWER_UP'),b.boss.hp],[1,5,0,hp])
+ b.endTurn();b.startTurn();eq([b.kw(h,'PROTECTION'),b.kw(h,'SHIELD'),b.kw(h,'POWER_UP')],[0,0,1])
+ eq(b.finalPower(h,C.charge),C.charge.power+1);b.endTurn();b.startTurn();eq(b.kw(h,'POWER_UP'),0)
+})
+test('rocinante compose when equal speed, taken slots, or controlled',()=>{
+ const b=fight(Q),q=b.allies[0];play(b,q,C.release);const h=b.summons[0],roll=b.speedFor
+ b.speedFor=()=>6;eq(slower(b,h,6).autoCard.id,C.compose.id);eq(slower(b,h,5).autoCard.id,C.charge.id)
+ q.slots[0].targetIntentId=b.boss.intents[0].id;b.boss.intents.length=1
+ eq(slower(b,h,1).autoCard.id,C.compose.id);b.speedFor=roll
+ const x=fight(Q,P),[k,p]=x.allies;play(x,k,C.release);const r=x.summons[0];k.side=r.side='ENEMY'
+ p.slots.forEach(z=>z.speed=99);x.front.prepare(r);x.front.plan(r)
+ eq([r.intents.length,r.intents[0].card.id,r.intents[0].targetId],[1,C.compose.id,r.id])
+ x.resolveBoss(r.intents[0]);eq([x.kw(r,'PROTECTION'),x.kw(r,'SHIELD')],[1,5])
+ p.slots.forEach(z=>z.speed=1);x.front.prepare(r);x.front.plan(r);eq(r.intents[0].card.id,C.charge.id)
 })
 console.log('V6.10.0',n,'시나리오 통과')

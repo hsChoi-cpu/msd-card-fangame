@@ -101,7 +101,7 @@ interface FrontLineController {
         const ally=u.side==='ALLY', action=u.slots[0]??u.intents[0];
         if(!ally&&action.card.type==="GUARD"){action.targetId=u.id;continue;}
         const targets=b.attackTargets(u);
-        if(!targets.length)continue;
+        if(!targets.length&&!u.summon.fallback)continue;
         if(occupied.has(action.id)){
           b.note(u.name+' 독립 슬롯 · '+b.getUnit(action.targetId)?.name+'와 자동 합 연결됨');continue;
         }
@@ -110,7 +110,13 @@ interface FrontLineController {
           .filter(s=>!occupied.has(s.id)&&(!target||target.id===s.ownerId));
         const horse=u.summon.id==='rocinante'
         const other=pick(horse?available.filter(s=>s.speed<action.speed):available);
-        if(horse&&!other){if(ally)action.cardUid=null;else u.intents=[];b.note('로시난테 · 느린 적 슬롯 없음');continue}
+        if(horse&&!other){
+          const card=structuredClone(u.summon.fallback);
+          card.uid=action.id+'-auto';
+          if(ally){action.autoCard=card;action.cardUid=card.uid}else action.card=card;
+          action.targetId=u.id;
+          b.note('로시난테 · 느린 적 슬롯 없음 → ['+card.name+'] 장착');continue;
+        }
         const victim=target??b.getUnit(other?.ownerId)??pick(targets);
         action.targetId=victim.id;
         action.targetSlotId=other?.id;

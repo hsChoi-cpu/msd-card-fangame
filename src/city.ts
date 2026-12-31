@@ -14,12 +14,12 @@
    deck:cards(deck),generatedCards:generated,passives:passives[id],keywords:keys.split(' '),rules:{}
  })
  const heroes=[
-  hero('quixote','키호테','#ff9788',120,29,2,6,'strike strike wind wind duel leap lance hold riposte start',cards('mount release'),M+' '+A+' ATTACK_UP HASTE DAMAGE_UP BREATH RUPTURE ATTACK_DOWN VULNERABLE PROTECTION SHIELD BIND'),
+  hero('quixote','키호테','#ff9788',120,29,2,6,'strike strike wind wind duel leap lance hold riposte start',cards('mount release'),M+' '+A+' ATTACK_UP HASTE DAMAGE_UP BREATH RUPTURE ATTACK_DOWN VULNERABLE PROTECTION SHIELD BIND POWER_UP'),
   hero('pavel','파벨','#59dcb8',128,30,3,6,'knife knife blades blades forge herb dodge mist rain poison',[C.revenge],N+' GRACE GRUDGE POISON REGEN ATTACK_UP DAMAGE_DOWN PARALYSIS ATTACK_DOWN HASTE BURN BLEED RUPTURE'),
   hero('ousia','우시아','#ffb97a',116,28,3,5,'red red blue blue yellow yellow random sketch repaint splash',works.map(w=>w.card),colors.join(' ')+' CANVAS ATTACK_UP DISTRACTION BURN PROTECTION HASTE PARALYSIS SHIELD DEFENSE_UP ATTACK_DOWN REGEN BLESSING POWER_DOWN DAMAGE_UP BREATH BIND MANA_EFFICIENCY POWER_UP VULNERABLE BLEED DAMAGE_DOWN')
  ]
  for(const c of cards('hold mist blueRoom memory'))c.reactiveGuard=true
- const horse={id:'rocinante',name:'로시난테',maxHp:40,speed:[5,8],passives:passives.rocinante,cards:cards('charge kick'),pattern:passives.rocinante[1].description,limit:1}
+ const horse={id:'rocinante',name:'로시난테',maxHp:40,speed:[5,8],passives:passives.rocinante,cards:cards('charge kick compose'),fallback:C.compose,pattern:passives.rocinante[1].description,limit:1}
  const bird={id:'bird',name:'검은 새',maxHp:7,speed:[4,7],passives:passives.bird,cards:[C.peck],pattern:passives.bird[1].description,
    chooseTarget:(b,u,targets)=>pick(b,targets)}
  const key=c=>c?.id?.startsWith('v610-')?c.id.slice(5):''
@@ -267,6 +267,7 @@
      case 'mount':case 'release':ride(b,u,id==='mount');break
      case 'wind':apply(u,'BREATH',undefined,3);break
      case 'hold':apply(u,'PROTECTION',2);break
+     case 'compose':apply(u,'PROTECTION',1);next(u,'POWER_UP',1);break
      case 'start':
       gain(A,2)
       if(rideOn){next(u,'HASTE',2);next(u,'BREATH',2,2)}

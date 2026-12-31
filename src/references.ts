@@ -234,8 +234,9 @@ export const references:Record<string,[number,string,string][]>={
   "ousia-passive-3":[[47,"공격력 증가","ATTACK_UP"]],
   "v610-charge":[[24,"신속","HASTE"],[40,"취약","VULNERABLE"]],
   "v610-kick":[[7,"파열","RUPTURE"],[33,"속박","BIND"]],
+  "v610-compose":[[7,"보호","PROTECTION"],[26,"위력 증가","POWER_UP"]],
   "rocinante-passive-0":[[12,"보호","PROTECTION"],[18,"호흡","BREATH"]],
-  "rocinante-passive-1":[[36,"돌진","c:v610-charge"]],
+  "rocinante-passive-1":[[36,"돌진","c:v610-charge"],[67,"가다듬기","c:v610-compose"]],
   "rocinante-passive-2":[[20,"모험심","ADVENTUROUS_SPIRIT"]],
   "v610-peck":[[7,"출혈","BLEED"],[16,"출혈","BLEED"]],
   "bird-passive-1":[[13,"쪼아먹기","c:v610-peck"]]
