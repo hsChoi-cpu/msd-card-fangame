@@ -1329,3 +1329,7 @@ body:has(#codexScreen:not(.hidden)){min-height:100vh;box-sizing:border-box}
 .volume-label { display:flex;align-items:center;gap:10px;margin:.7rem 0; }
 .volume-label input { flex:1;min-width:90px;accent-color:var(--accent); }
 .volume-label output { min-width:3.2em;text-align:right; }
+
+/* An enemy with no action keeps an empty slot as its attack target. */
+body.battle-active .boss-action-wrap .intent.idle { border-style:dashed; }
+body.battle-active .intent.idle .action-art { background:#171c2b; }

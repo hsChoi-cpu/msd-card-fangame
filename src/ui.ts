@@ -251,6 +251,7 @@ import { bundledIdleSprites } from './idle-sprites';
       if(!slot.targetId||!slot.cardUid||slot.targetIntentId||!isAttack(game.cardForSlot(slot)?.type))continue;
       const src=arena.querySelector<HTMLElement>(`[data-slot="${slot.id}"]`);
       const dst=(slot.targetSlotId&&arena.querySelector<HTMLElement>(`[data-intent="${slot.targetSlotId}"]`))||
+        arena.querySelector<HTMLElement>(`[data-idle="${slot.targetId}"]`)||
         arena.querySelector<HTMLElement>(`[data-unit="${slot.targetId}"]`);
       if(!src||!dst)continue;
       const a=src.getBoundingClientRect(),z=dst.getBoundingClientRect();
@@ -1060,6 +1061,10 @@ import { bundledIdleSprites } from './idle-sprites';
     $('battlePlayback').replaceChildren();
     $('battleArena').classList.remove('playing-turn');
   }
+  // Enemies without an action this turn show one empty slot, so attacks can still be dropped on them.
+  const enemyActions=(u:Combatant):BossIntent[]=>game.kw(u,'INCAPACITATED')?[]:u.intents??[];
+  const idleSlot=(u:Combatant)=>u.hp<=0||enemyActions(u).length?'':
+    `<div class="boss-action-wrap"><span class="hex-speed enemy-hex">–</span><button type="button" class="intent drop-intent idle" data-idle="${esc(u.id)}" title="지정된 행동 없음" aria-label="${esc(u.name)} · 지정된 행동 없음"><span class="action-art"></span></button></div>`;
   function renderFrontLines(units:Combatant[],planning:boolean,linked:Map<unknown,unknown>){
     const arena=$('battleArena');
     arena.classList.toggle('has-front',units.length>0);
@@ -1073,13 +1078,13 @@ import { bundledIdleSprites } from './idle-sprites';
         const column=count<3?0:(i%2?-1:1)*(enemy?-1:1)
         const row=count<3?50+(i-(count-1)/2)*43:50+(Math.floor(i/2)-(Math.ceil(count/2)-1)/2)*(count>4?29:44)+(i%2?6:-6)+(count===3&&i===1?22:0)
         const lift=u.summon.id==='bird'?6+(i%3)*2:0
-        const slot=planning?(enemy?u.intents[0]:u.slots[0]):null;
+        const slot=planning?(enemy?enemyActions(u)[0]:u.slots[0]):null;
         const card=slot&&(enemy?slot.card:slot.cardUid?slot.autoCard:null);
         const label=card?esc(u.name+' · '+card.name+' · 속도 '+slot.speed):'';
         return `<article class="battle-hero summon-unit" style="left:${50+column*24}%;top:${row-lift}%;width:${count<3?98:46}%" data-kind="${u.summon.id}">
           <div class="hero-slots">${card?`<div class="${enemy?'boss':'ally'}-action-wrap">
             <span class="hex-speed ${enemy?'enemy':'ally'}-hex">${slot.speed}</span>
-            <button type="button" class="${enemy?'intent drop-intent':'slot equipped'} ${linked.has(slot.id)||slot.targetIntentId?'linked':''}" ${enemy?'data-intent':'data-slot'}="${esc(slot.id)}" data-auto aria-label="${label}"><span class="action-art">${slotIllustration(card)}</span></button></div>`:''}</div>
+            <button type="button" class="${enemy?'intent drop-intent':'slot equipped'} ${linked.has(slot.id)||slot.targetIntentId?'linked':''}" ${enemy?'data-intent':'data-slot'}="${esc(slot.id)}" data-auto aria-label="${label}"><span class="action-art">${slotIllustration(card)}</span></button></div>`:enemy&&planning?idleSlot(u):''}</div>
           <button type="button" class="unit-sprite hero-body" data-unit="${esc(u.id)}" aria-label="${esc(u.name)} 전투 정보" aria-haspopup="dialog">${spriteMarkup(u)}</button>
           ${battleVitals(u)}
         </article>`;
@@ -1303,12 +1308,12 @@ import { bundledIdleSprites } from './idle-sprites';
     const linked=new Map(allSlots().filter((s:any)=>s.targetIntentId).map((s:any)=>[s.targetIntentId,s]));
     renderFrontLines(game.summons,planning,linked);
     // UI-only sort: never mutate intent IDs, linked slot IDs or execution order.
-    $('intents').innerHTML=sortSlotsBySpeed(planning?game.boss.intents:[]).map((x:any,i:number)=>{
+    $('intents').innerHTML=(planning?idleSlot(game.boss):'')+sortSlotsBySpeed(planning?enemyActions(game.boss):[]).map((x:any,i:number)=>{
       const pair:any=linked.get(x.id);
       return `<div class="boss-action-wrap"><span class="hex-speed enemy-hex">${x.speed}</span><div class="intent drop-intent ${pair?'linked':''}" role="button" tabindex="${planning?'0':'-1'}" data-intent="${esc(x.id)}" aria-label="적 슬롯 ${i+1}: ${x.card.enhanced?'강화 ':''}${esc(x.card.name)}${x.card.unclashable?', 합 불가능':''}, ${cardTypeLabel(x.card)}, 속도 ${x.speed}, ${x.card.type==='SPECIAL'?`마력 ${game.manaCost(game.boss,x.card)}`:`위력 ${game.previewPower(game.boss,x.card,pair?game.getUnit(pair.ownerId):game.intentTarget(x))}`}"><span class="action-art">${slotIllustration(x.card)}</span></div></div>`;
     }).join('');
     $('troupe').innerHTML=game.allies.filter(u=>u.side==='ENEMY').map(u=>{
-      const slots=sortSlotsBySpeed(planning?u.intents:[]).map((x:any)=>{
+      const slots=(planning?idleSlot(u):'')+sortSlotsBySpeed(planning?enemyActions(u):[]).map((x:any)=>{
         const pair:any=linked.get(x.id),t=pair?game.getUnit(pair.ownerId):game.intentTarget(x)
         const label=x.card.name+' · '+cardTypeLabel(x.card,game.cardHitCount(u,x.card))+' · 위력 '+game.previewPower(u,x.card,t)+' · 속도 '+x.speed+' → '+(t?.name??'')
         return '<div class="boss-action-wrap"><span class="hex-speed enemy-hex">'+x.speed+'</span><button class="intent drop-intent '+(pair?'linked':'')+'" data-intent="'+esc(x.id)+'" aria-label="'+esc(label)+'"><span class="action-art">'+slotIllustration(x.card)+'</span></button></div>'
@@ -1442,6 +1447,8 @@ import { bundledIdleSprites } from './idle-sprites';
     if(intentEl&&ev.shiftKey&&selectedSlotId&&game.aimAtSlot(selectedSlotId,intentEl.dataset.intent!)){
       toast('합 없이 해당 슬롯을 공격합니다.');renderBattle();return;
     }
+    const idle=target.closest<HTMLElement>('[data-idle]');
+    if(idle){connectToIdle(selectedSlotId,idle.dataset.idle!);return;}
     if(intentEl){connectToIntent(selectedSlotId,intentEl.dataset.intent!);return;}
   });
   function useSpecial(ownerId:string,cardUid:string,targetId:string){
@@ -1471,6 +1478,13 @@ import { bundledIdleSprites } from './idle-sprites';
     useSpecial(pendingSpecial.ownerId,pendingSpecial.cardUid,el.dataset.specialTarget!);
   });
   $('cancelSpecialTarget').addEventListener('click',()=>{pendingSpecial=null;$('specialTargetPanel').classList.add('hidden');});
+  function connectToIdle(slotId:string|null,unitId:string){
+    if(!slotId)return toast('먼저 아군 행동 슬롯을 선택해 주세요.');
+    hideBothSlotInfos();
+    if(game.targetUnit(slotId,unitId)){selectedSlotId=slotId;toast('행동이 없는 대상에게 일방 공격을 지정했습니다.');}
+    else toast('공격 카드를 장착했는지, 마력이 충분한지 확인해 주세요.');
+    renderBattle();
+  }
   function connectToIntent(slotId:string|null,intentId:string){
     if(!slotId)return toast('먼저 아군 행동 슬롯을 선택해 주세요.');
     const res=game.manualTarget(slotId,intentId);
@@ -1517,20 +1531,21 @@ import { bundledIdleSprites } from './idle-sprites';
     slot.classList.add('dragging');
   });
   document.addEventListener('dragover',ev=>{
-    const intent=(ev.target as HTMLElement).closest<HTMLElement>('[data-intent]');
+    const intent=(ev.target as HTMLElement).closest<HTMLElement>('[data-intent],[data-idle]');
     if(screen==='battle'&&game.status==='PLANNING'&&intent){ev.preventDefault();if(ev.dataTransfer)ev.dataTransfer.dropEffect='link';intent.classList.add('drag-over');}
   });
   document.addEventListener('dragleave',ev=>{
-    const intent=(ev.target as HTMLElement).closest<HTMLElement>('[data-intent]');
+    const intent=(ev.target as HTMLElement).closest<HTMLElement>('[data-intent],[data-idle]');
     if(intent&&!intent.contains(ev.relatedTarget as Node))intent.classList.remove('drag-over');
   });
   document.addEventListener('drop',ev=>{
-    const intent=(ev.target as HTMLElement).closest<HTMLElement>('[data-intent]');
+    const intent=(ev.target as HTMLElement).closest<HTMLElement>('[data-intent],[data-idle]');
     if(!intent||screen!=='battle'||game.status!=='PLANNING')return;
     ev.preventDefault();const slotId=ev.dataTransfer?.getData('text/plain')||dragSlotId;
     document.querySelectorAll('.drag-over,.dragging').forEach(el=>el.classList.remove('drag-over','dragging'));
     if(!dragSlotId||slotId!==dragSlotId)return;
-    dragSlotId=null;connectToIntent(slotId,intent.dataset.intent!);
+    dragSlotId=null;
+    if(intent.dataset.idle)connectToIdle(slotId,intent.dataset.idle);else connectToIntent(slotId,intent.dataset.intent!);
   });
   document.addEventListener('dragend',()=>{dragSlotId=null;document.querySelectorAll('.drag-over,.dragging').forEach(el=>el.classList.remove('drag-over','dragging'));});
   window.addEventListener('resize',()=>{

@@ -1004,8 +1004,11 @@ declare const require: (path:string)=>any;
     }
     targetUnit(slotId:string,targetId:string){
       const slot=this.allies.filter(u=>u.side==='ALLY').flatMap(u=>u.slots).find(s=>s.id===slotId);
-      const target=this.getUnit(targetId);
-      if(this.status!=='PLANNING'||!slot||!isAttack(this.cardForSlot(slot)?.type)||target?.side!=='ENEMY'||target.hp<=0)return false;
+      const target=this.getUnit(targetId),card=slot&&this.cardForSlot(slot);
+      if(this.status!=='PLANNING'||this.pendingDiscards.length||!isAttack(card?.type)||target?.side!=='ENEMY'||target.hp<=0)return false;
+      const owner=this.getUnit(slot.ownerId);
+      // Leaving a clash can raise the card's cost.
+      if(slot.targetIntentId&&owner.id!=='union'&&this.totalPlannedMana(owner,slot.id,card.uid)+this.manaCost(owner,card)>owner.mana)return false;
       delete slot.targetSlotSpeed;delete slot.targetSlotId;slot.targetIntentId=null;slot.targetId=targetId;return true;
     }
     unlink(slotId){const slot=this.allies.filter(u=>u.side==='ALLY').flatMap(u=>u.slots).find(s=>s.id===slotId);if(slot){delete slot.targetSlotSpeed;delete slot.targetSlotId;delete slot.targetId;slot.targetIntentId=null;}}
