@@ -285,10 +285,15 @@ import { bundledIdleSprites } from './idle-sprites';
       ? `<img class="unit-sprite-image" src="${esc(path)}" alt="" draggable="false"/>`
       : `<span class="hero-body-symbol" aria-hidden="true">${esc(unit.symbol||'◈')}</span><strong>${esc(unit.name)}</strong>`;
   }
+  // Horizontal bindings first, then the X on top.
+  const sealChains='<svg class="seal-chains" aria-hidden="true">'+[
+    [0,16,100,16],[0,38,100,38],[0,62,100,62],[0,84,100,84],[0,0,100,100],[100,0,0,100]
+  ].map(([x1,y1,x2,y2])=>'<g>'+['joint','shine','edge','body','hole'].map(part=>
+    `<line class="link-${part}" x1="${x1}%" y1="${y1}%" x2="${x2}%" y2="${y2}%"/>`).join('')+'</g>').join('')+'</svg>';
   function passiveDescriptions(definition?:CardDefinition|CardDefinition[], linkKeywords=false,unit?:Combatant):string {
     const cards:CardDefinition[]=passiveList(definition);
     return cards.length
-      ? cards.map(card=>{const sealed=unit&&game.passiveSealed(unit,card);return `<div class="passive-entry${sealed?' sealed-passive':''}"><strong>${esc(card.name)}</strong>${sealed?'<span class="passive-seal-label">붉은 사슬 · 봉인</span>':''}${statusOf(card,unit)}${effectDescription(card.description,'효과 설명 없음',linkKeywords,card)}${flavorMarkup(card.flavor)}</div>`;}).join('')
+      ? cards.map(card=>{const sealed=unit&&game.passiveSealed(unit,card);return `<div class="passive-entry${sealed?' sealed-passive':''}"><strong>${esc(card.name)}</strong>${sealed?'<span class="passive-seal-label">붉은 사슬 · 봉인</span>':''}${statusOf(card,unit)}${effectDescription(card.description,'효과 설명 없음',linkKeywords,card)}${flavorMarkup(card.flavor)}${sealed?sealChains:''}</div>`;}).join('')
       : '<p>등록된 패시브가 없습니다.</p>';
   }
   // Optional roster portrait: the actual artwork is supplied later.

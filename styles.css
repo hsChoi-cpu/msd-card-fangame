@@ -1014,27 +1014,20 @@ body.battle-active .slot .action-art-image,
 body.battle-active .intent .action-art-image { object-fit: contain; }
 .sealed-passive { position: relative; isolation: isolate; }
 .sealed-passive .effect-copy { background-color: #53414a; color: #f2d9dc; }
-.sealed-passive .report-keyword-link { color: #fff0ed; }
 .passive-seal-label { margin-left: .55rem; font-size: .8em; font-weight: 700; color: #a8233a; }
-.sealed-passive::before, .sealed-passive::after {
-  content: "";
-  position: absolute;
-  top: 1.9rem;
-  bottom: .45rem;
-  width: .5rem;
-  border: 2px dashed #c73d59;
-  border-radius: .45rem;
-  box-shadow: 0 0 .5rem #ff3c64;
-  pointer-events: none;
-  animation: seal-pulse 3.6s ease-in-out infinite alternate;
-}
-.sealed-passive::before { left: .25rem; }
-.sealed-passive::after { right: .25rem; }
-@keyframes seal-pulse { from { opacity: .45; } to { opacity: 1; } }
+/* Chain strokes stay undistorted because the lines, not the drawing, scale with the entry. */
+.seal-chains { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; filter: drop-shadow(0 2px 2px #1b0208b0); transition: opacity .18s; }
+.seal-chains line { fill: none; stroke-linecap: round; }
+.seal-chains .link-edge { stroke: #3d0610; stroke-width: 12; stroke-dasharray: 11 19; }
+.seal-chains .link-body { stroke: #c4203a; stroke-width: 9.5; stroke-dasharray: 11 19; animation: seal-pulse 3.6s ease-in-out infinite alternate; }
+.seal-chains .link-hole { stroke: #45080f; stroke-width: 3.6; stroke-dasharray: 11 19; }
+.seal-chains .link-joint { stroke: #3d0610; stroke-width: 7; stroke-dasharray: 10 20; stroke-dashoffset: -15.5; }
+.seal-chains .link-shine { stroke: #e0485e; stroke-width: 4; stroke-dasharray: 10 20; stroke-dashoffset: -15.5; }
+.sealed-passive:hover .seal-chains, .sealed-passive:focus-within .seal-chains { opacity: .14; }
+@keyframes seal-pulse { from { stroke: #9c1429; } to { stroke: #d92b46; } }
 @media (prefers-reduced-motion: reduce) {
-  .sealed-passive::before, .sealed-passive::after { animation: none; }
+  .seal-chains, .seal-chains line { animation: none; transition: none; }
 }
-.reduced-motion .sealed-passive::before, .reduced-motion .sealed-passive::after { animation: none; }
 .settings-developer { margin-top: 1.25rem; padding-top: .65rem; border-top: 1px solid #42536d; }
 
 .battle-arena.playing-turn .hero-slots,
@@ -1131,6 +1124,8 @@ summary{cursor:pointer;font-weight:700;padding:5px}
 .relation{margin:6px 0;font-size:12px;line-height:1.6}
 .ref-good{color:#8bdafa}.ref-bad{color:#ff9393}.ref-card{color:#d5bdff}.ref-summon{color:#74ead9}.ref-passive{color:#b7ea89}.ref-unique{color:#ffda78}
 .unit-report .ref-good{color:#006592}.unit-report .ref-bad{color:#a02132}.unit-report .ref-card{color:#643b99}.unit-report .ref-summon{color:#00675e}.unit-report .ref-passive{color:#426313}.unit-report .ref-unique{color:#865407}
+/* Sealed passives have a dark panel on the paper report. */
+.unit-report .sealed-passive .ref-good{color:#8bdafa}.unit-report .sealed-passive .ref-bad{color:#ff9393}.unit-report .sealed-passive .ref-card{color:#d5bdff}.unit-report .sealed-passive .ref-summon{color:#74ead9}.unit-report .sealed-passive .ref-passive{color:#b7ea89}.unit-report .sealed-passive .ref-unique{color:#ffda78}
 .report-keyword-popover{z-index:99999}
 .report-keyword-heading img{width:64px;height:64px}
 mark{background:#ffda80;color:#1b2536;border-radius:3px}
