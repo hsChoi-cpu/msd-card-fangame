@@ -94,7 +94,7 @@ interface RaidProgress {
   }
 
   function isHeroUnlocked(progress:RaidProgress,id:string):boolean {
-    return ['quixote','pavel','ousia'].includes(id)||bosses.some((boss,index)=>boss?.encounters.OMEN?.fixedParty?.includes(id)&&isCleared(progress,index,'OMEN'));
+    return bosses.some((boss,index)=>boss?.encounters.OMEN?.fixedParty?.includes(id)&&isCleared(progress,index,'OMEN'));
   }
 
   const api = {isHeroUnlocked,difficulties, bosses, regularClearCount, partyLimit, readProgress, isUnlocked, isCleared, recordClear};

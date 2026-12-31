@@ -19,7 +19,17 @@ with sync_playwright() as p:
  e=page.evaluate
  c=page.click
  try:
-  c('#openCollection');c('[data-detail="ousia"]');c('[data-collection-tab="gallery"]')
+  c('#openCollection')
+  for id in ['quixote','pavel','ousia']:assert 'locked' in page.get_attribute('[data-detail="'+id+'"]','class')
+  c('#openTraining');assert page.locator('#trainingRoster button').count()==0
+  e('''()=>localStorage.setItem('magical-girls-city:raid-progress:v1',JSON.stringify({developerUnlock:true,extraClears:['3:OMEN']}))''')
+  page.reload();c('#openCollection')
+  for id in ['quixote','pavel','ousia']:assert 'owned' in page.get_attribute('[data-detail="'+id+'"]','class')
+  c('#openTraining');assert page.inner_text('[data-training-hero=quixote]')=='키호테' and page.locator('[data-training-trio]').count()==1
+  e('localStorage.clear()');page.reload()
+  c('#homeSettings');c('#devUnlockRaids');c('#closeSettings')
+  c('#openCollection');assert 'locked' in page.get_attribute('[data-detail="quixote"]','class')
+  c('[data-detail="ousia"]');c('[data-collection-tab="gallery"]')
   assert page.locator('.artworks details').count()==10
   c('[data-collection-tab="deck"]');assert page.locator('#collectionDetailTab .detail-card').count()==7
   c('#closeCharacterDetail')

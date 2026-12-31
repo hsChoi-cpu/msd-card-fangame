@@ -32,7 +32,7 @@ import { bundledIdleSprites } from './idle-sprites';
   const collectionRoster=originalHeroes;
   const city=(window as any).City;
   const isOwned=(id:string)=>campaign.isHeroUnlocked(raidProgress,id);
-  const canTrain=(id:string)=>isOwned(id)||(['ts','skadi','reaper'].includes(id)&&raidProgress.developerUnlock===true);
+  const canTrain=(id:string)=>isOwned(id)||(['ts','skadi','reaper','quixote','pavel','ousia'].includes(id)&&raidProgress.developerUnlock===true);
   const canDeploy=(id:string)=>isOwned(id)||(raidProgress.developerUnlock===true&&['skadi','reaper'].includes(id));
   const fixedParty=():readonly string[]|undefined=>raidRoute
     ?raidBosses[raidRoute.index]?.encounters[raidRoute.difficulty]?.fixedParty:undefined;
@@ -1618,12 +1618,12 @@ import { bundledIdleSprites } from './idle-sprites';
     $('trainingRoster').innerHTML=originalHeroes.filter(hero=>hero.deck?.length&&canTrain(hero.id)).map(hero=>
       `<button type="button" class="ghost" data-training-hero="${esc(hero.id)}">${esc(hero.name)}${!isOwned(hero.id)?' · 개발용':''}</button>`).join('')||'<p>보유 캐릭터가 없습니다. OMEN을 클리어해 훈련 캐릭터를 해금하세요.</p>';
     if(raidProgress.developerUnlock)$('trainingRoster').insertAdjacentHTML('beforeend','<button type="button" class="ghost" data-training-duo>스카디 + 리퍼 · 동반 훈련</button>');
-    $('trainingRoster').insertAdjacentHTML('beforeend','<button type="button" class="ghost" data-training-trio>키호테 + 파벨 + 우시아 · 동반 훈련</button>');
+    if(['quixote','pavel','ousia'].every(canTrain))$('trainingRoster').insertAdjacentHTML('beforeend','<button type="button" class="ghost" data-training-trio>키호테 + 파벨 + 우시아 · 동반 훈련</button>');
     trainingDialog.showModal();
   });
   $('cancelTraining').addEventListener('click',()=>trainingDialog.close());
   $('trainingRoster').addEventListener('click',ev=>{
-    if(trainingDialog.open&&(ev.target as HTMLElement).closest('[data-training-trio]')){
+    if(trainingDialog.open&&['quixote','pavel','ousia'].every(canTrain)&&(ev.target as HTMLElement).closest('[data-training-trio]')){
       trainingDialog.close();trainingHeroId='quixote';startBattle(['quixote','pavel','ousia'],3,TRAINING_ENCOUNTER);return;
     }
     if(trainingDialog.open&&raidProgress.developerUnlock&&(ev.target as HTMLElement).closest('[data-training-duo]')){
