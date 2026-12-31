@@ -28,7 +28,12 @@ with sync_playwright() as p:
   c('#openTraining');assert page.inner_text('[data-training-hero=quixote]')=='키호테' and page.locator('[data-training-trio]').count()==1
   e('localStorage.clear()');page.reload()
   c('#homeSettings');c('#devUnlockRaids');c('#closeSettings')
-  c('#openCollection');assert 'locked' in page.get_attribute('[data-detail="quixote"]','class')
+  c('#openCollection')
+  c('[data-detail="xenia"]');c('[data-collection-tab="passives"]')
+  lines=page.locator('#collectionDetailTab .passive-entry').first.locator('.effect-line').all_inner_texts()
+  assert lines[1].endswith('무효화 함.') and lines[2]=='(해당 카드의 [적중 시] 효과를 발동하지 않음.)',lines
+  c('#closeCharacterDetail')
+  assert 'locked' in page.get_attribute('[data-detail="quixote"]','class')
   c('[data-detail="ousia"]');c('[data-collection-tab="gallery"]')
   assert page.locator('.artworks details').count()==10
   c('[data-collection-tab="deck"]');assert page.locator('#collectionDetailTab .detail-card').count()==7

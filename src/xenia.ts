@@ -49,7 +49,7 @@
   const burn=(b:HeroBattleContext,target:Combatant,potency?:number,count?:number)=>
     b.apply(target,'BURN',{potency,count});
   const passives:CardDefinition[]=[
-    {id:'xenia-luck',name:"천운",type:'SPECIAL',power:0,effects:[],description:"전투 시작시, '천운' 1000을 얻음.\n적에게 공격을 받을 시, 해당 카드의 공격 위력 x 7만큼 천운을 소모하고 해당 카드를 무효화 함.(해당 카드의 [적중 시] 효과를 발동하지 않음.)\n전투 중 '천운'의 수치가 0이 될 경우, 다음 턴 시작 시 '천운 고갈'을 얻음.\n다음 턴 시작시 '천운 고갈'을 얻을 예정이라면 '천운', '성화(聖火)'가 비활성화됨."},
+    {id:'xenia-luck',name:"천운",type:'SPECIAL',power:0,effects:[],description:"전투 시작시, '천운' 1000을 얻음.\n적에게 공격을 받을 시, 해당 카드의 공격 위력 x 7만큼 천운을 소모하고 해당 카드를 무효화 함.\n(해당 카드의 [적중 시] 효과를 발동하지 않음.)\n전투 중 '천운'의 수치가 0이 될 경우, 다음 턴 시작 시 '천운 고갈'을 얻음.\n다음 턴 시작시 '천운 고갈'을 얻을 예정이라면 '천운', '성화(聖火)'가 비활성화됨."},
     {id:'xenia-sacred-fire',name:"성화(聖火)",type:'SPECIAL',power:0,effects:[],description:"전장의 화상 키워드 발동 시, 화상 위력x2만큼 즉시 천운을 회복함.(아군, 적군 모두 포함)\n-인위적으로 화상을 발동시키는 임의의 카드 효과로 대상이 입은 피해 역시 적용됨."},
     {id:'xenia-blue-flame',name:"청염",type:'SPECIAL',power:0,effects:[],description:"'천운'의 수치가 0이 아니라면, 제니아의 공격 카드 적중 시 화상 위력 1을 추가로 부여함.\n턴 시작시, 화상 위력이 19 이상이고 화상 횟수가 24 이상인 모든 적군에게 위력 감소 1 부여.",flavor:"\"유황과 불을 비와 같이 내리소사.\""},
     {id:'xenia-prayer',name:"성녀의 기도",type:'SPECIAL',power:0,effects:[],description:"턴 시작시 자신을 제외하고 현재 체력이 최대 체력의 60% 이하인 아군 중 가장 체력 수치가 낮은 아군에게 '가호' 1 부여.\n현재 체력이 최대 체력의 60% 이하인 아군이 없다면 발동하지 않음.",flavor:"\"마나티의 이름으로.\""},

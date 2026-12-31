@@ -36,10 +36,10 @@
   const evade=card('zeta-evade',"우왓...!",'EVADE',10,0,"[회피 성공시] 다음 턴 시작시 공격력 증가 1 얻음");
   const breath={...card('zeta-breath','숨 고르기','SPECIAL',0,0,"이 카드는 덱으로 들어가지 않음.\n[사용 시] 자신의 마력 1~3 회복"),expiresAtTurnEnd:true};
   const castAttack={...card('zeta-cast-attack',"랜덤 캐스트-공격",'ATTACK',0,1,"이 카드는 턴 시작 시 위력, 소모 마력이 무작위로 결정된다.\n위력:0~20\n소모 마력:1~20"),randomCast:'attack' as const};
-  const castMulti={...card('zeta-cast-multi',"랜덤 캐스트-연속 공격",'MULTI_ATTACK',1,1,"이 카드는 턴 시작 시 위력, 소모 마력, 타격 횟수가 무작위로 결정된다.\n위력:1~30\n소모 마력:1~25\n타격 횟수:1~10"),hitCount:1,randomCast:'multi' as const};
+  const castMulti={...card('zeta-cast-multi',"랜덤 캐스트-연속 공격",'MULTI_ATTACK',1,1,"이 카드는 턴 시작 시 위력, 소모 마력, 타격 횟수가 무작위로 결정된다.\n위력:1~30\n소모 마력:1~25\n타격 횟수:1~10\n부여 키워드 위력:1~5\n부여 키워드 횟수:1~5"),hitCount:1,randomCast:'multi' as const};
   const castDefense={...card('zeta-cast-defense',"랜덤 캐스트-수비",'GUARD',0,0,"이 카드는 턴 시작 시 위력, 소모 마력, 타입이 무작위로 결정된다.\n위력:0~30\n소모 마력:0~15\n타입:방어, 회피, 반격"),randomCast:'defense' as const,reactiveGuard:true};
   const casts=passive('zeta-random-cast',"랜덤 캐스트","다음 카드를 통틀어 '랜덤 캐스트'라고 지칭함.\n-랜덤 캐스트-공격\n-랜덤 캐스트-연속 공격\n-랜덤 캐스트-수비\n\n'랜덤 캐스트' 카드는 다음과 같은 효과가 적용됨.\n-턴 시작시, 위력과 소모 마력, 이벤트, 키워드가 무작위로 지정됨.\n-각 키워드 별 확률과 이벤트 별 확률은 모두 동일하게 분산되어 있음.\n-단, '랜덤 캐스트-연속 공격'은 각 타격별 [적중 시] 이벤트의 발동 여부만 판단함.");
-  const pause=passive('zeta-pause',"자... 잠깐만요...","이번 턴에 '랜덤 캐스트'를 발동한 횟수 만큼 다음 턴 시작시 손 패에 '숨 고르기' 카드를 얻음\n'숨 고르기' 카드는 턴 종료시 사용되지 않았다면 손패에서 자동으로 소멸한다.\n\n숨 고르기\n-타입:특수\n-소모 마력:0\n이 카드는 덱으로 들어가지 않음.\n[사용 시] 자신의 마력 1~3 회복");
+  const pause=passive('zeta-pause',"자... 잠깐만요...","이번 턴에 '랜덤 캐스트'를 발동한 횟수 만큼 다음 턴 시작시 손 패에 '숨 고르기' 카드를 얻음\n'숨 고르기' 카드는 턴 종료시 사용되지 않았다면 손패에서 자동으로 소멸한다.");
   const castCounts=new WeakMap<Combatant,number>();
 
   function rollCast(b:HeroBattleContext,owner:Combatant,item:CardDefinition):void{

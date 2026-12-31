@@ -83,7 +83,7 @@ import { bundledIdleSprites } from './idle-sprites';
   function effectDescription(description?:string, fallback='추가 효과 없음', linkKeywords=false,card?:CardDefinition):string {
     const text=description?.trim()||fallback;
     const result=card?linked(text,card.id,!linkKeywords,card.cast):esc(text);
-    const lines=result.split(/\r?\n|[ \t]+(?=\[[^\]\n]+\])/);
+    const lines=result.split(/\r?\n/);
     return '<div class="effect-copy">'+lines.map(line=>'<p class="effect-line">'+line.replace(/^(\[[^\]]+\])/,'<strong class="effect-trigger">$1</strong>')+'</p>').join('')+'</div>';
   }
 
@@ -543,7 +543,7 @@ import { bundledIdleSprites } from './idle-sprites';
     const rolled=showRoll?`추첨 위력 ${card.power} · 추첨 마력 ${card.manaCost}`:'';
     if(card.randomCast==='multi'){
       const header=showRoll?`${rolled} · ${card.hitCount}타\n`:'';
-      return `${header}[적중 시] 타격마다 20% 확률로 키워드를 새로 추첨해 부여.`;
+      return `${header}[적중 시] 타격마다 20% 확률로 키워드를 새로 추첨해 부여.\n부여 키워드 위력:1~5\n부여 키워드 횟수:1~5`;
     }
     const count=cast.count===undefined?'':` · 횟수 ${cast.count}`;
     return `${rolled?rolled+'\n':''}[${CAST_TRIGGERS[cast.trigger]}] ${cast.target==='SELF'?'자신':'적'}에게 ${K[cast.keyword]} ${cast.potency}${count} 부여.`;
