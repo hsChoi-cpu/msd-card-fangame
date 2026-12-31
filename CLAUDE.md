@@ -34,6 +34,7 @@ npm run build
 | 캐릭터 | src/heroes.ts, src/xenia.ts, src/whitney.ts, src/expansion.ts, src/ts-character.ts |
 | 스카디·리퍼 및 소환물 | src/v690-data.ts, src/skadi-reaper.ts, src/summons.ts |
 | 키호테·파벨·우시아 | src/v610-data.ts에 정의, src/city.ts에 기승·암기·작품 등 동작 |
+| 녹투아 | src/noctua.ts에 정의와 동작. 편성될 5번째 보스는 미구현이라 훈련에서만 사용 |
 | 보스 | src/abaddon.ts, src/expansion.ts(에덴), src/abraxas.ts, src/reha.ts. 등록은 src/raid.ts |
 | 전투 화면 | src/ui.ts, src/battle-playback.ts, styles.css, index.html. 화면 재생과 실제 전투 계산을 분리 |
 | 툴팁·이미지 | src/keywords.ts, src/references.ts, src/icons.ts, src/idle-sprites.ts, public/assets/ |
@@ -48,6 +49,7 @@ npm run build
 - 합과 일방 공격, 가로채기, 수동 재지정, 자동 지정을 구분한다. 자동 지정은 전투를 시작하지 않는다. 반격은 방어력과 위력 보정을 따르고 첫 발동 후 제거한다. 연속 공격에서 카드당 효과와 타격당 효과를 구분한다.
 - 적을 직접 공격하는 별도 버튼(이전의 ◎ 버튼)은 구현하지 않는다. 합과 공격 지정은 아군 슬롯을 적 슬롯으로 끌어다 놓는 방식으로 한다. 행동 불능이거나 지정된 행동이 없는 적은 머리 위에 빈 슬롯을 띄워 같은 방식으로 지정한다.
 - 위력·횟수형의 수치만 명시된 부여는 위력 증가로 처리한다. 최초 부여의 누락값과 키워드별 소멸 시점은 기존 처리기를 쓴다. 아이콘은 위력 왼쪽 아래, 횟수 오른쪽 아래, 단일 수치 오른쪽 아래, 최대 1이면 숫자 생략.
+- 도발은 공용 키워드 TAUNT 하나를 쓰고 이름은 '도발-부여자의 이름'으로 표시한다. 기본은 다음 턴 예약이며 녹투아의 도발만 부여한 턴에 즉시 적용한다.
 - 툴팁 연결은 src/references.ts의 UTF-16 위치, 표시 문자열, 대상 ID를 확인한다. 문구 변경 시 링크도 검증한다. '혼령 병사' 일부를 '혼령' 키워드로 잘못 연결하지 않는다.
 - 보스 표시 순번과 배열 인덱스를 구분한다. 인계 당시 OMEN 고정 편성은 아래와 같고 순서 변경은 가능하다.
 

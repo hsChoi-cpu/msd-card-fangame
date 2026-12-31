@@ -10,6 +10,7 @@ import './skadi-reaper';
 import './summons';
 import './v610-data';
 import './city';
+import './noctua';
 import './heroes';
 import './engine';
 import './abaddon';

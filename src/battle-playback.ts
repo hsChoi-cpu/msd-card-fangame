@@ -4,7 +4,7 @@ interface PlaybackElements {
   arena: HTMLElement;
   overlay: HTMLElement;
   cardType: (type:CardType)=>string;
-  keywordName: (id:string)=>string;
+  keywordName: (id:string,sourceId?:string)=>string;
   render: (frame:BattlePlaybackFrame)=>void;
   sound?: (name:SoundName)=>void;
 }
@@ -248,8 +248,8 @@ export async function playBattleFrames(frames:BattlePlaybackFrame[],ui:PlaybackE
         const before=previous.keywords[id], after=current.keywords[id];
         if(before?.potency===after?.potency&&before?.count===after?.count)continue;
         lines.push(after
-          ?ui.keywordName(id)+' '+after.potency+(after.count===null?'':' · '+after.count+'회')
-          :ui.keywordName(id)+' 해제');
+          ?ui.keywordName(id,after.sourceId)+' '+after.potency+(after.count===null?'':' · '+after.count+'회')
+          :ui.keywordName(id,before.sourceId)+' 해제');
       }
       if(lines.length)changes.push({id:current.id,text:lines.join('\n'),style:hp<0?'damage':hp>0?'heal':'status'});
     }

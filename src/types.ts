@@ -86,6 +86,9 @@ interface HeroEffectContext {
   hitIndex?:number;
   hitPowerBonus?:number;
   damagePower?:number;
+  critical?:boolean;
+  ownSpeed?:number;
+  foeSpeed?:number;
   evadeSource?:object;
   additional?:boolean;
   attackUse?:AttackUse;
@@ -93,7 +96,7 @@ interface HeroEffectContext {
 interface HeroBattleContext extends BossBattleContext {
   support?(target:Combatant,provider:Combatant):void;
   auditEffect<T>(owner:Combatant|undefined,label:string,run:()=>T):T;
-  keywordLabel(id:string):string;
+  keywordLabel(id:string,sourceId?:string):string;
   rng(): number;
   keywordActive(unit:Combatant,id:string):boolean;
   kwRawActive(unit:Combatant,id:string):number;
@@ -178,6 +181,8 @@ interface FieldContext extends HeroBattleContext {
   canLink(slot:AlliedActionSlot,intent:BossIntent,card?:CardDefinition):boolean;
   forceDeath(u:Combatant,reason:string):void;
   retargetSniper():void;
+  status:BattleStatus;
+  provoke(target:Combatant,source:Combatant):void;
   canSummon(owner:Combatant,def:SummonDefinition):boolean;
   reserveSummon(owner:Combatant,def:SummonDefinition):boolean;
   deferred:(()=>void)[];

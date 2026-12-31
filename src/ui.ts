@@ -40,7 +40,7 @@ import { bundledIdleSprites } from './idle-sprites';
   const collectionRoster=originalHeroes;
   const city=(window as any).City;
   const isOwned=(id:string)=>campaign.isHeroUnlocked(raidProgress,id);
-  const canTrain=(id:string)=>isOwned(id)||(['ts','skadi','reaper','quixote','pavel','ousia'].includes(id)&&raidProgress.developerUnlock===true);
+  const canTrain=(id:string)=>isOwned(id)||(['ts','skadi','reaper','quixote','pavel','ousia','noctua'].includes(id)&&raidProgress.developerUnlock===true);
   const canDeploy=(id:string)=>isOwned(id)||(raidProgress.developerUnlock===true&&['skadi','reaper'].includes(id));
   const fixedParty=():readonly string[]|undefined=>raidRoute
     ?raidBosses[raidRoute.index]?.encounters[raidRoute.difficulty]?.fixedParty:undefined;
@@ -350,7 +350,7 @@ import { bundledIdleSprites } from './idle-sprites';
   }
   for(const u of spirits)objects.set('s:'+u.id,u);
   const order=Object.keys(icons);
-  const limits:Record<string,number>={...reha.limits,...city.limits,YVONNE_SEED:5,XENIA_LUCK:1000,XENIA_DEPLETION:2,WHITNEY_ARM:5,WHITNEY_LEG:5,VERONICA_GOLDEN:1,VERONICA_HONOR:1,VERONICA_CRACK:1,VERONICA_WARD:1,UNION_ATTACHMENT:5,UNION_OBSESSION:1,UNION_MENTAL:10,UNION_OBSERVATION:5,EDEN_CHAIN:1,EDEN_WORK:5,EDEN_BREACH:3,EDEN_SHAKE:10,INCAPACITATED:1,LOCKDOWN:1,TAUNT:1,TS_GEAR:5,TS_AMMO:6,SKADI_STANCE:1,SKADI_MARK:1,SKADI_AIM:4,REAPER_SOUL:20,REAPER_WILL:1,REAPER_DELUSION:1,IDEAL:10,FLIGHT:1,ABADDON_HUNGER:5,ABADDON_SATIETY:10,ABADDON_FRUSTRATION:3};
+  const limits:Record<string,number>={...reha.limits,...city.limits,...(window as any).Noctua.limits,YVONNE_SEED:5,XENIA_LUCK:1000,XENIA_DEPLETION:2,WHITNEY_ARM:5,WHITNEY_LEG:5,VERONICA_GOLDEN:1,VERONICA_HONOR:1,VERONICA_CRACK:1,VERONICA_WARD:1,UNION_ATTACHMENT:5,UNION_OBSESSION:1,UNION_MENTAL:10,UNION_OBSERVATION:5,EDEN_CHAIN:1,EDEN_WORK:5,EDEN_BREACH:3,EDEN_SHAKE:10,INCAPACITATED:1,LOCKDOWN:1,TAUNT:1,TS_GEAR:5,TS_AMMO:6,SKADI_STANCE:1,SKADI_MARK:1,SKADI_AIM:4,REAPER_SOUL:20,REAPER_WILL:1,REAPER_DELUSION:1,IDEAL:10,FLIGHT:1,ABADDON_HUNGER:5,ABADDON_SATIETY:10,ABADDON_FRUSTRATION:3};
   const keyOf=(id:string)=>id.startsWith('MARK:')?'MARK':id;
   const maxFor=(id:string)=>limits[id]??(id.startsWith('YVONNE_')?1:99);
   const imageFor=(id:string)=>icons[keyOf(id)]?'assets/keywords/'+icons[keyOf(id)]:'';
@@ -361,14 +361,14 @@ import { bundledIdleSprites } from './idle-sprites';
   function icon(id:string,v:KeywordInstance,u:Combatant){
     const dual=countedKeywords.has(id)&&v.count!=null;
     const nums=dual?'<b>'+v.potency+'</b><i>'+v.count+'</i>':maxFor(id)===1?'':'<em style="--digits:'+String(v.potency).length+'">'+v.potency+'</em>';
-    const name=game.keywordLabel(id);
+    const name=game.keywordLabel(id,v.sourceId);
     return `<span role="button" tabindex="0" class="token ${v.inactive?'inactive':''}" data-token="${esc(id)}" data-host="${u.id}" data-value="${v.potency}" data-counted="${v.count??''}" data-origin="${esc(v.sourceId??'')}" aria-label="${esc(name)} ${v.potency} ${dual?v.count:''}"><span class="fallback">${esc(name)}</span>${imageFor(id)?`<img src="${imageFor(id)}" alt="">`:''}${nums}</span>`;
   }
   function reservedIcon(id:string,p:PendingKeyword,u:Combatant){
     const dual=countedKeywords.has(id),power=p.potency??(p.count?undefined:1);
     const nums=dual?(power?'<b>'+power+'</b>':'')+(p.count?'<i>'+p.count+'</i>':''):maxFor(id)===1?'':'<em style="--digits:'+String(power).length+'">'+power+'</em>';
     const amount=dual?[power?'위력 '+power:'',p.count?'횟수 '+p.count:''].filter(Boolean).join(' · '):String(power);
-    const name=game.keywordLabel(id);
+    const name=game.keywordLabel(id,p.sourceId);
     return `<span role="button" tabindex="0" class="token reserved" data-token="${esc(id)}" data-host="${u.id}" data-reserved="${esc(amount)}" data-origin="${esc(p.sourceId??'')}" aria-label="${esc(name)} ${esc(amount)} 다음 턴 예약"><span class="fallback">${esc(name)}</span>${imageFor(id)?`<img src="${imageFor(id)}" alt="">`:''}${nums}</span>`;
   }
   document.addEventListener('error',ev=>{
@@ -494,9 +494,9 @@ import { bundledIdleSprites } from './idle-sprites';
   function statusOf(c:any,u:any){
     if(!u)return '';
     const s=abra.state(game),a=game.allies.some(x=>x!==u&&x.hp>0);
-    const flags={'abra-princess':!!abra.mitigation(game,u),'abra-sky':!!(game.kw(u,'HASTE')&&game.kw(u,'FLIGHT')),'abra-struggle':!!s.strong,'skadi-support':!!game.kw(u,'SKADI_STANCE'),'reaper-memory':game.kw(u,'REAPER_SOUL')>=5&&a||game.summons.some(x=>x.side==='ALLY'&&['archer','soldier'].includes(x.summon.id)),'reaper-warmth':!u.warmthUsed||game.kw(u,'REAPER_DELUSION')};
+    const flags={'abra-princess':!!abra.mitigation(game,u),'abra-sky':!!(game.kw(u,'HASTE')&&game.kw(u,'FLIGHT')),'abra-struggle':!!s.strong,'skadi-support':!!game.kw(u,'SKADI_STANCE'),'reaper-memory':game.kw(u,'REAPER_SOUL')>=5&&a||game.summons.some(x=>x.side==='ALLY'&&['archer','soldier'].includes(x.summon.id)),'reaper-warmth':!u.warmthUsed||game.kw(u,'REAPER_DELUSION'),'noctua-blind':(window as any).Noctua.blind(u)};
     const used={'reaper-warmth':u.warmthUsed,'abra-wings':s.used};
-    const left={'whitney-follow-up':(window as any).Whitney.remaining(game,u),'skadi-symmetry':u.symmetryTurn===game.turn?0:1};
+    const left={'whitney-follow-up':(window as any).Whitney.remaining(game,u),'skadi-symmetry':u.symmetryTurn===game.turn?0:1,'noctua-iai':u.iaiTurn===game.turn?0:1};
     const on=u.hp>0&&!game.passiveSealed(u,c)&&(flags[c.id]??true);
     return `<span class="activation ${on?'on':''}">${on?'활성':'비활성'}${c.id in used?' · 전투당 1회 '+(used[c.id]?'사용 완료':'미사용'):''}${c.id in left?' · 턴 잔여 '+left[c.id]+'회':''}</span>`;
   }
@@ -540,7 +540,9 @@ import { bundledIdleSprites } from './idle-sprites';
     closeKeywordPopover();
     keywordAnchor=anchor;
     anchor.setAttribute('aria-expanded','true');
-    $('reportKeywordName').textContent=obj?.name??info.name;
+    const giver=game?.getUnit(anchor.dataset.origin);
+    // Taunt is always named after its giver, on status icons and in card text alike.
+    $('reportKeywordName').textContent=obj?.name??(id!=='TAUNT'?info.name:giver?info.name+'-'+giver.name:anchor.textContent?.startsWith(info.name+'-')?anchor.textContent:info.name);
     const icon=$('reportKeywordIcon');
     const path=obj?(obj.cards?bundledIdleSprites[obj.id]:unitImage(obj.image)):imageFor(id);
     icon.innerHTML=path?'<img alt="" src="'+esc(path)+'">':obj&&id.startsWith('c:')?slotIllustration(obj):'';
@@ -1268,7 +1270,7 @@ import { bundledIdleSprites } from './idle-sprites';
     void playBattleFrames(frames,{
       arena:$('battleArena'),overlay,
       cardType:type=>T[type]||type,
-      keywordName:id=>PLAYER_KEYWORDS[id]?.name??K[id]??id,
+      keywordName:(id,source)=>PLAYER_KEYWORDS[id]?.name??(id==='TAUNT'?battle.keywordLabel(id,source):K[id]??id),
       render:frame=>renderPlaybackFrame(frame,displayedHero),
       sound:sound.play
     },controller.signal).catch(error=>console.error('전투 연출 재생 실패',error)).finally(()=>{

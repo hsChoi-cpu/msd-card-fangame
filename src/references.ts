@@ -239,5 +239,18 @@ export const references:Record<string,[number,string,string][]>={
   "rocinante-passive-1":[[36,"돌진","c:v610-charge"],[67,"가다듬기","c:v610-compose"]],
   "rocinante-passive-2":[[20,"모험심","ADVENTUROUS_SPIRIT"]],
   "v610-peck":[[7,"출혈","BLEED"],[16,"출혈","BLEED"]],
-  "bird-passive-1":[[13,"쪼아먹기","c:v610-peck"]]
+  "bird-passive-1":[[13,"쪼아먹기","c:v610-peck"]],
+  "noctua-draw":[[9,"호흡","BREATH"],[25,"출혈","BLEED"]],
+  "noctua-quick":[[17,"신속","HASTE"],[57,"호흡","BREATH"],[73,"호흡","BREATH"],[92,"출혈","BLEED"],[130,"과다출혈","NOCTUA_HEMORRHAGE"]],
+  "noctua-thrust":[[0,"신속","HASTE"],[35,"호흡","BREATH"],[54,"출혈","BLEED"],[60,"취약","VULNERABLE"]],
+  "noctua-sever":[[45,"출혈","BLEED"],[91,"호흡","BREATH"],[100,"호흡","BREATH"],[119,"출혈","BLEED"],[125,"과다출혈","NOCTUA_HEMORRHAGE"],[145,"호흡","BREATH"],[164,"공격력 증가","ATTACK_UP"]],
+  "noctua-carnage":[[13,"과다출혈","NOCTUA_HEMORRHAGE"],[50,"출혈","BLEED"],[59,"출혈","BLEED"],[82,"과다출혈","NOCTUA_HEMORRHAGE"]],
+  "noctua-lure":[[7,"취약","VULNERABLE"],[25,"도발-녹투아","TAUNT"],[48,"육참골단(肉斬骨斷)","c:noctua-flesh"]],
+  "noctua-laugh":[[17,"취약","VULNERABLE"],[23,"피해량 증가","DAMAGE_UP"],[33,"신속","HASTE"],[49,"과다출혈","NOCTUA_HEMORRHAGE"]],
+  "noctua-flesh":[[94,"도발-녹투아","TAUNT"],[135,"출혈","BLEED"],[161,"마비","PARALYSIS"],[167,"피해량 감소","DAMAGE_DOWN"]],
+  "noctua-sense":[[62,"출혈","BLEED"],[91,"과다출혈","NOCTUA_HEMORRHAGE"]],
+  "noctua-ecstasy":[[7,"출혈","BLEED"],[19,"호흡","BREATH"],[40,"과다출혈","NOCTUA_HEMORRHAGE"],[54,"출혈","BLEED"],[69,"호흡","BREATH"],[111,"출혈","BLEED"],[145,"흡혈","LIFESTEAL"]],
+  "noctua-iai":[[58,"과다출혈","NOCTUA_HEMORRHAGE"]],
+  "noctua-blind":[[0,"초감각","p:noctua-sense"]],
+  "NOCTUA_HEMORRHAGE":[[22,"출혈","BLEED"],[33,"출혈","BLEED"],[42,"출혈","BLEED"]]
 };
