@@ -1294,3 +1294,8 @@ body.battle-active #battleArena .front-line .summon-unit[data-kind=bird] .hero-b
 #battleArena .front-line .summon-unit:focus-within,#battleArena .front-line .summon-unit:hover{z-index:8}
 #battleArena .front-line .summon-unit .unit-health-value{font-size:9px}
 @media(max-height:770px){#battleArena .front-line .summon-unit{--action-slot-size:23px}#battleArena .front-line .hex-speed{height:15px}}
+.codex-difficulties{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+.codex-difficulties button{min-width:150px;padding:12px 20px;font-weight:750;letter-spacing:.08em}
+.codex-difficulties [aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.codex-grid{grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr))}
+body:has(#codexScreen:not(.hidden)){min-height:100vh;box-sizing:border-box}

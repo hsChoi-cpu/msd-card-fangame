@@ -9,7 +9,7 @@ import { bundledIdleSprites } from './idle-sprites';
   const { RaidBattle, TRAINING_ENCOUNTER, HEROES, PASSIVES, K, T, isAttack, PLAYER_KEYWORDS, CAST_TRIGGERS, COUNTED_KEYWORDS, actionSlotCounts, partySizeError, passiveList, sortSlotsBySpeed } = (window as any).RaidEngine;
   let game: any = null;
   let selectedSlotId: string | null = null;
-  type Screen = 'home'|'collection'|'raid'|'formation'|'battle';
+  type Screen = 'home'|'collection'|'codex'|'raid'|'formation'|'battle';
   let screen:Screen='home';
   const campaign=(window as any).RaidCampaign;
   let partyIds: string[] = (HEROES as PlayableHero[]).slice(0,campaign.partyLimit(0,'OMEN')).map(hero=>hero.id);
@@ -431,8 +431,9 @@ import { bundledIdleSprites } from './idle-sprites';
     <section class="summon-group"><h3>패시브</h3>${passiveDescriptions(d.passives,true,unit)}</section>
     <section class="summon-group"><h3>사용 카드</h3>${cards}</section></article>`;
   }
+  const bossKey=(name:string):string=>({'량아 레하':'reha','아브락사스':'abra','에덴':'eden','아바돈':'abaddon'}[name]||'none');
   function extras(container:HTMLElement,tab:string,u:any,live:boolean){
-    const id=u.id==='boss'?({'량아 레하':'reha','아브락사스':'abra','에덴':'eden','아바돈':'abaddon'}[u.name]||'none'):u.id;
+    const id=u.id==='boss'?bossKey(u.name):u.id;
     if(tab==='gallery'&&id==='ousia'){container.innerHTML=gallery(live?u:null);return true}
     if(tab==='summons'){
       const list=spirits.filter(d=>related[id]?.includes(d.id));
@@ -724,14 +725,51 @@ import { bundledIdleSprites } from './idle-sprites';
     $('collectionGrid').innerHTML=visible.map((h:any)=>`<button type="button" class="collection-tile ${isOwned(h.id)?'owned':'locked'}" data-detail="${esc(h.id)}" aria-label="${esc(h.name)} 상세 정보"><div class="collection-art">${portraitMarkup(h,isOwned(h.id)?esc(h.symbol||'◈'):'🔒')}</div><div class="collection-tile-foot"><strong>${esc(h.name)}</strong><span>${isOwned(h.id)?'보유':'미보유'}</span></div></button>`).join('')||'<p class="muted collection-empty">일치하는 캐릭터가 없습니다.</p>';
   }
   let collectionDetailHero:PlayableHero|undefined;
+  let codexDetailBoss:BossEncounter|undefined;
+  let codexDifficulty:RaidDifficulty='OMEN';
+  function clearDetail():void {
+    collectionDetailHero=undefined;
+    codexDetailBoss=undefined;
+  }
+  // Like the raid screen, the codex reveals OBLIVION only once it is unlocked.
+  function codexLevels():readonly RaidDifficulty[] {
+    return raidDifficulties.filter(level=>level!=='OBLIVION'||campaign.isUnlocked(visibleRaidProgress(),0,level));
+  }
+  function bossPortrait(index:number,encounter:BossEncounter):string {
+    return portraitMarkup({name:encounter.name,portrait:encounter.portrait||encounter.sprite||raidBosses[index]?.portrait||bundledIdleSprites[`raid-${index+1}`]},esc(encounter.symbol||'◈'));
+  }
+  function renderCodex():void {
+    const levels=codexLevels();
+    if(!levels.includes(codexDifficulty))codexDifficulty='OMEN';
+    $('codexDifficulties').innerHTML=levels.map(level=>
+      `<button type="button" class="ghost" data-codex-difficulty="${level}" aria-pressed="${level===codexDifficulty}">${level}</button>`).join('');
+    const progress=visibleRaidProgress();
+    const visible=raidBosses.flatMap((entry,index)=>{
+      const encounter=entry?.encounters[codexDifficulty];
+      return encounter?[{index,encounter}]:[];
+    });
+    $('codexCount').textContent=`${codexDifficulty} · 등록된 보스 ${visible.length}명`;
+    $('codexGrid').innerHTML=visible.map(({index,encounter})=>{
+      const status=campaign.isCleared(progress,index,codexDifficulty)?'클리어':'미클리어';
+      return `<button type="button" class="collection-tile" data-codex-boss="${index}" aria-label="${esc(encounter.name)} ${codexDifficulty} 상세 정보, ${status}"><div class="collection-art">${bossPortrait(index,encounter)}</div><div class="collection-tile-foot"><strong>${esc(encounter.name)}</strong><span>${status}</span></div></button>`;
+    }).join('')||`<p class="muted collection-empty">${codexDifficulty} 난이도의 보스는 아직 준비 중입니다.</p>`;
+  }
+  function renderBossDetailTab(section:HTMLElement,tab:string,boss:BossEncounter):void {
+    if(tab==='passives'){section.innerHTML=passiveDescriptions(boss.passives,true);return;}
+    if(extras(section,tab,{id:'boss',name:boss.name},false))return;
+    section.innerHTML=(tab==='summary'?`<h3>사용 카드 · ${boss.moves.length}종</h3>`:'')+`<div class="detail-deck">${boss.moves.map(card=>tab==='summary'
+      ?`<div class="detail-card"><span>${esc(card.name)}</span><small>${cardTypeLabel(card)}</small>${card.image?slotIllustration(card):''}</div>`
+      :`<div class="detail-card"><span>${esc(card.name)}</span><small>${baseCardStats(card,true)}</small>${effectDescription(card.description,'효과 없음',true,card)}${flavorMarkup(card.flavor)}</div>`).join('')}</div>`;
+  }
   function renderCollectionDetailTab(tab:string):void {
-    if(!collectionDetailHero)return;
+    if(!collectionDetailHero&&!codexDetailBoss)return;
     closeKeywordPopover();
-    const hero=collectionDetailHero;
     const section=$('collectionDetailTab');
     $('characterDetailContent').querySelectorAll<HTMLButtonElement>('[data-collection-tab]').forEach(button=>{
       button.setAttribute('aria-pressed',String(button.dataset.collectionTab===tab));
     });
+    if(codexDetailBoss){renderBossDetailTab(section,tab,codexDetailBoss);return;}
+    const hero=collectionDetailHero!;
     if(tab==='passives'){
       section.innerHTML=passiveDescriptions(PASSIVES[hero.id],true);
       return;
@@ -744,9 +782,34 @@ import { bundledIdleSprites } from './idle-sprites';
       : `<div class="detail-deck">${cards.map(({card,count})=>
           `<div class="detail-card"><span>${esc(card.name)} · ${count}장</span><small>${baseCardStats(card)}</small>${origin(card,true)}${effectDescription(card.description,'효과 없음',true,card)}${flavorMarkup(card.flavor)}</div>`).join('')}</div>`;
   }
+  function detailTabs(label:string,summons:boolean,gallery=false):string {
+    return `<nav class="collection-detail-tabs" aria-label="${label}">
+        <button type="button" class="ghost" data-collection-tab="summary" aria-controls="collectionDetailTab">요약</button>
+        <button type="button" class="ghost" data-collection-tab="passives" aria-controls="collectionDetailTab">패시브</button>
+        <button type="button" class="ghost" data-collection-tab="deck" aria-controls="collectionDetailTab">덱</button>
+        <button class="ghost" data-collection-tab="keywords">키워드</button><button class="ghost" data-collection-tab="summons" ${summons?'':'disabled'}>소환물</button><button disabled>감정 고조</button>${gallery?'<button class="ghost" data-collection-tab="gallery">갤러리</button>':''}
+      </nav><section id="collectionDetailTab" class="detail-block"></section>`;
+  }
+  function showBossDetail(index:number):void {
+    const boss=raidBosses[index]?.encounters[codexDifficulty];
+    if(!boss)return;
+    clearDetail();
+    codexDetailBoss=boss;
+    const party=boss.fixedParty?.map(id=>originalHeroes.find(hero=>hero.id===id)?.name??id).join(', ');
+    $('characterDetailTitle').textContent=boss.name;
+    $('characterDetailContent').innerHTML=`<div class="detail-head">
+      <div class="detail-portrait">${bossPortrait(index,boss)}</div>
+      <div><span class="pill">${codexDifficulty}</span> <span class="pill">${campaign.isCleared(visibleRaidProgress(),index,codexDifficulty)?'클리어':'미클리어'}</span><h3>${esc(boss.name)}</h3>
+        <div class="detail-stats"><span>체력 <b>${boss.maxHp}</b></span><span>속도 <b>${boss.speed[0]}~${boss.speed[1]}</b></span><span>출전 인원 <b>${campaign.partyLimit(index,codexDifficulty)}</b></span>${party?`<span>고정 편성 <b>${esc(party)}</b></span>`:''}</div>
+      </div></div>
+      ${detailTabs('보스 정보',!!related[bossKey(boss.name)])}`;
+    renderCollectionDetailTab('summary');
+    $('characterDetailPanel').classList.remove('hidden');
+  }
   function showCharacterDetail(id:string):void {
     const hero=collectionRoster.find(item=>item.id===id);
     if(!hero)return;
+    clearDetail();
     collectionDetailHero=hero;
     $('characterDetailTitle').textContent=hero.name;
     $('characterDetailContent').innerHTML=`<div class="detail-head">
@@ -754,12 +817,7 @@ import { bundledIdleSprites } from './idle-sprites';
       <div><span class="pill">${isOwned(hero.id)?'보유':'미보유'}</span><h3>${esc(hero.name)}${hero.realName?` (${esc(hero.realName)})`:''}</h3><p>${esc(hero.role)}</p>
         <div class="detail-stats"><span>체력 <b>${hero.maxHp}</b></span><span>최대 마력 <b>${hero.maxMana}</b></span><span>턴 종료 마력 회복 <b>${hero.id==='reaper'?'X':'+'+hero.manaRegen}</b></span><span>속도 <b>${hero.speed[0]}~${hero.speed[1]}</b></span></div>
       </div></div>
-      <nav class="collection-detail-tabs" aria-label="캐릭터 정보">
-        <button type="button" class="ghost" data-collection-tab="summary" aria-controls="collectionDetailTab">요약</button>
-        <button type="button" class="ghost" data-collection-tab="passives" aria-controls="collectionDetailTab">패시브</button>
-        <button type="button" class="ghost" data-collection-tab="deck" aria-controls="collectionDetailTab">덱</button>
-        <button class="ghost" data-collection-tab="keywords">키워드</button><button class="ghost" data-collection-tab="summons" ${related[id]?'':'disabled'}>소환물</button><button disabled>감정 고조</button>${id==='ousia'?'<button class="ghost" data-collection-tab="gallery">갤러리</button>':''}
-      </nav><section id="collectionDetailTab" class="detail-block"></section>`;
+      ${detailTabs('캐릭터 정보',!!related[id],id==='ousia')}`;
     renderCollectionDetailTab('summary');
     $('characterDetailPanel').classList.remove('hidden');
   }
@@ -958,7 +1016,7 @@ import { bundledIdleSprites } from './idle-sprites';
     if(next!=='battle'){pendingSpecial=null;$('specialTargetPanel').classList.add('hidden');$('discardChoicePanel').classList.add('hidden');}
     screen=next;
     document.body.classList.toggle('battle-active',next==='battle');
-    for(const [type,id] of [['home','homeScreen'],['collection','collectionScreen'],['raid','raidScreen'],['formation','formationScreen'],['battle','battleScreen']])$(id).classList.toggle('hidden',type!==next);
+    for(const [type,id] of [['home','homeScreen'],['collection','collectionScreen'],['codex','codexScreen'],['raid','raidScreen'],['formation','formationScreen'],['battle','battleScreen']])$(id).classList.toggle('hidden',type!==next);
     $('turnBadge').classList.toggle('hidden',next!=='battle');$('backToParty').classList.toggle('hidden',next!=='battle');$('toHome').classList.toggle('hidden',next==='home');
     $('backToParty').textContent=trainingHeroId?'← 마법 소녀':'← 편성 화면';
     if(next==='formation'){
@@ -966,6 +1024,7 @@ import { bundledIdleSprites } from './idle-sprites';
       $('formationRaid').textContent=encounter&&raidRoute?`${encounter.name} · ${raidRoute.difficulty}`:'';
       renderFormation();
     }else if(next==='collection')renderCollection();
+    else if(next==='codex')renderCodex();
     else if(next==='battle')renderBattle();
     else if(next==='raid'){
       enterRaidScreen();
@@ -1334,7 +1393,7 @@ import { bundledIdleSprites } from './idle-sprites';
   document.addEventListener('click',ev=>{
     const target=ev.target as HTMLElement;
     if(screen==='collection'){const detail=target.closest<HTMLElement>('[data-detail]');if(detail)showCharacterDetail(detail.dataset.detail!);return;}
-    if(screen==='home'||screen==='raid')return;
+    if(screen==='home'||screen==='raid'||screen==='codex')return;
     if(screen==='formation'){
       const move=target.closest<HTMLElement>('[data-move]');
       if(move){const idx=partyIds.indexOf(move.dataset.move!);const other=idx+(move.dataset.direction==='up'?-1:1);if(idx>=0&&other>=0&&other<partyIds.length){[partyIds[idx],partyIds[other]]=[partyIds[other],partyIds[idx]];renderFormation();}return;}
@@ -1522,6 +1581,19 @@ import { bundledIdleSprites } from './idle-sprites';
     renderRaidSelection();
     $('raidDifficulties').querySelector<HTMLElement>(`[data-difficulty="${difficulty}"]`)?.focus();
   });
+  $('openCodex').addEventListener('click',()=>showScreen('codex'));
+  $('codexBack').addEventListener('click',()=>showScreen('home'));
+  $('codexDifficulties').addEventListener('click',ev=>{
+    const button=(ev.target as HTMLElement).closest<HTMLElement>('[data-codex-difficulty]');
+    if(!button)return;
+    codexDifficulty=button.dataset.codexDifficulty as RaidDifficulty;
+    renderCodex();
+    $('codexDifficulties').querySelector<HTMLElement>(`[data-codex-difficulty="${codexDifficulty}"]`)?.focus();
+  });
+  $('codexGrid').addEventListener('click',ev=>{
+    const button=(ev.target as HTMLElement).closest<HTMLElement>('[data-codex-boss]');
+    if(button)showBossDetail(Number(button.dataset.codexBoss));
+  });
   $('collectionBack').addEventListener('click',()=>showScreen('home'));
   $('toHome').addEventListener('click',()=>showScreen('home'));
   $('autoAssign').addEventListener('click',()=>{if(!playback&&game?.autoAssign())renderBattle();});
@@ -1536,7 +1608,7 @@ import { bundledIdleSprites } from './idle-sprites';
   $('animationsToggle').addEventListener('change',ev=>document.documentElement.classList.toggle('reduced-motion',!(ev.target as HTMLInputElement).checked));
   $('closeCharacterDetail').addEventListener('click',()=>{
     closeKeywordPopover();
-    collectionDetailHero=undefined;
+    clearDetail();
     $('characterDetailPanel').classList.add('hidden');
   });
   for(const overlay of ['settingsPanel','characterDetailPanel'])$(overlay).addEventListener('click',ev=>{if(ev.target===$(overlay))$(overlay).classList.add('hidden');});
@@ -1586,7 +1658,8 @@ import { bundledIdleSprites } from './idle-sprites';
     resetGameDataDialog.close();
     for(const dialog of [restartDialog,trainingDialog,trainingCardDialog])if(dialog.open)dialog.close();
     closeKeywordPopover();
-    collectionDetailHero=undefined;
+    clearDetail();
+    codexDifficulty='OMEN';
     $('characterDetailPanel').classList.add('hidden');
     $('settingsPanel').classList.add('hidden');
     clearTimeout(revealTimer);
