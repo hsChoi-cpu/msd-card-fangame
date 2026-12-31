@@ -336,7 +336,7 @@ declare const require: (path:string)=>any;
           id:unit.id,hp:unit.hp,mana:unit.mana,maxHp:unit.maxHp,
           ...(unit.id==='quixote'?{horseHp:unit.horseHp,returnTurn:unit.returnTurn}:{}),
           side:unit.side,wake:unit.wake,...(unit.canvas?{canvas:[...unit.canvas]}:{}),
-          keywords:this.displayKeywords(unit),pending:copy(unit.pending),
+          keywords:this.displayKeywords(unit),pending:this.displayPending(unit),
           counter:this.counterWaiting(unit)?{remaining:1}:null
         }))
       });
@@ -375,6 +375,10 @@ declare const require: (path:string)=>any;
     }
     kw(unit:Combatant,id:KeywordId):number {
       return (unit?this.kwRawActive(unit,id)+(this.keywordBonuses(unit)[id]??0):0);
+    }
+    // Everything a unit will gain at the next turn start. Display only.
+    displayPending(unit:Combatant):PendingKeyword[] {
+      return [...copy(unit.pending),...(xenia.depletionReserved(unit)?[{id:'XENIA_DEPLETION',potency:2}]:[])];
     }
     displayKeywords(unit:Combatant):Record<string,KeywordInstance> {
       const result=copy(unit.keywords);

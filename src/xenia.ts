@@ -119,6 +119,7 @@
     clashBonus:(u:Combatant,c:CardDefinition)=>c.id===holyName.id&&canSpend(u)&&kw(u,LUCK)>=20?3:0,
     depletion:(unit:Combatant)=>kw(unit,DEPLETION),
     luck:(unit:Combatant)=>kw(unit,LUCK),
+    depletionReserved:(unit:Combatant)=>pending.has(unit),
     beginTurn(unit?:Combatant){
       if(unit?.hp>0&&pending.delete(unit))unit.keywords[DEPLETION]={potency:2,count:null};
     },

@@ -55,20 +55,29 @@ import { bundledIdleSprites } from './idle-sprites';
   function allSlots(){return game?game.friendlySlots():[];}
   function selectedSlot():any{return allSlots().find((s:any)=>s.id===selectedSlotId)||null;}
   function selectedHero():any{const s=selectedSlot();return s?game.getUnit(s.ownerId):game.allies.find((u:any)=>u.hp>0&&u.side==='ALLY')||game.allies[0];}
-  // A keyword at 0 is not held yet or is used up. Count-only stacks (potency 0, count left) still show.
+  // A keyword whose potency or count is 0 is not held. Ammunition is a gauge, so an empty one still shows.
   function heldKeywords(u:Combatant,snapshot=false):Record<string,KeywordInstance> {
     const keywords:Record<string,KeywordInstance>=snapshot?u.keywords:game.displayKeywords(u);
-    return Object.fromEntries(Object.entries(keywords).filter(([,v])=>(v.potency??0)>0||(v.count??0)>0));
+    return Object.fromEntries(Object.entries(keywords).filter(([id,v])=>id==='TS_AMMO'||(v.potency??0)>0&&(v.count==null||v.count>0)));
   }
-  function statuses(u:Combatant, includePending=true, snapshot=false):string {
-    const keywords=heldKeywords(u,snapshot);
-    let items=Object.entries(keywords).sort(([a],[b])=>priority(a)-priority(b)||order.indexOf(keyOf(a))-order.indexOf(keyOf(b))).map(([id,v])=>icon(id,v,u));
-    if(!includePending&&items.length>12)items=[...items.slice(0,11),'<span tabindex="0" class="token more">+'+(items.length-11)+'<template>'+items.slice(11).join('')+'</template></span>'];
-    if(includePending)for(const p of u.pending){
-      const values=[p.potency===undefined?'':String(p.potency),p.count===undefined?'':`${p.count}회`].filter(Boolean);
-      if(p.id==='TAUNT')values.push(game.getUnit(p.sourceId)?.name||'부여자 없음');
-      items.push(`<span class="keyword pending">${esc(game.keywordLabel(p.id))} ${values.length?esc(values.join(' · '))+' ':''}예약</span>`);
+  // Reservations for the same keyword share one faint token, apart from the stack already held.
+  function reservedKeywords(u:Combatant,snapshot=false):[string,PendingKeyword][] {
+    const merged=new Map<string,PendingKeyword>();
+    for(const p of (snapshot?u.pending:game.displayPending(u)) as PendingKeyword[]){
+      const key=p.id==='MARK'?'MARK:'+p.sourceId:p.id,sum=merged.get(key)??{id:p.id};
+      if(p.potency)sum.potency=Math.min(maxFor(key),(sum.potency??0)+p.potency);
+      if(p.count)sum.count=Math.min(99,(sum.count??0)+p.count);
+      if(p.sourceId)sum.sourceId=p.sourceId;
+      merged.set(key,sum);
     }
+    return [...merged];
+  }
+  const byKeyword=([a]:[string,unknown],[b]:[string,unknown])=>priority(a)-priority(b)||order.indexOf(keyOf(a))-order.indexOf(keyOf(b));
+  function statuses(u:Combatant, full=true, snapshot=false):string {
+    const keywords=heldKeywords(u,snapshot);
+    let items=[...Object.entries(keywords).sort(byKeyword).map(([id,v])=>icon(id,v,u)),
+      ...reservedKeywords(u,snapshot).sort(byKeyword).map(([id,p])=>reservedIcon(id,p,u))];
+    if(!full&&items.length>12)items=[...items.slice(0,11),'<span tabindex="0" class="token more">+'+(items.length-11)+'<template>'+items.slice(11).join('')+'</template></span>'];
     if(u.counter?.remaining>0)items.push('<span class="keyword">반격 대기</span>');
     return items.join('')||'<span class="muted small">상태이상 없음</span>';
   }
@@ -88,7 +97,7 @@ import { bundledIdleSprites } from './idle-sprites';
       <div class="unit-health-bar" role="meter" aria-label="${esc(unit.name)} 체력" aria-valuemin="0" aria-valuenow="${hp}" aria-valuemax="${unit.maxHp}">
         ${healthSegments(unit)}<span class="unit-health-value" aria-hidden="true">${hp}/${unit.maxHp}${shield?' +'+shield:''}</span>
       </div>
-      <div class="unit-keywords" style="--cols:${Math.min(6,Math.max(1,Object.keys(heldKeywords(unit,snapshot)).length))}" aria-label="${esc(unit.name)} 현재 키워드">${statuses(unit,false,snapshot)}</div>
+      <div class="unit-keywords" style="--cols:${Math.min(6,Math.max(1,Object.keys(heldKeywords(unit,snapshot)).length+reservedKeywords(unit,snapshot).length))}" aria-label="${esc(unit.name)} 현재 키워드">${statuses(unit,false,snapshot)}</div>
     </div>`;
   }
 
@@ -355,6 +364,13 @@ import { bundledIdleSprites } from './idle-sprites';
     const name=game.keywordLabel(id);
     return `<span role="button" tabindex="0" class="token ${v.inactive?'inactive':''}" data-token="${esc(id)}" data-host="${u.id}" data-value="${v.potency}" data-counted="${v.count??''}" data-origin="${esc(v.sourceId??'')}" aria-label="${esc(name)} ${v.potency} ${dual?v.count:''}"><span class="fallback">${esc(name)}</span>${imageFor(id)?`<img src="${imageFor(id)}" alt="">`:''}${nums}</span>`;
   }
+  function reservedIcon(id:string,p:PendingKeyword,u:Combatant){
+    const dual=countedKeywords.has(id),power=p.potency??(p.count?undefined:1);
+    const nums=dual?(power?'<b>'+power+'</b>':'')+(p.count?'<i>'+p.count+'</i>':''):maxFor(id)===1?'':'<em style="--digits:'+String(power).length+'">'+power+'</em>';
+    const amount=dual?[power?'위력 '+power:'',p.count?'횟수 '+p.count:''].filter(Boolean).join(' · '):String(power);
+    const name=game.keywordLabel(id);
+    return `<span role="button" tabindex="0" class="token reserved" data-token="${esc(id)}" data-host="${u.id}" data-reserved="${esc(amount)}" data-origin="${esc(p.sourceId??'')}" aria-label="${esc(name)} ${esc(amount)} 다음 턴 예약"><span class="fallback">${esc(name)}</span>${imageFor(id)?`<img src="${imageFor(id)}" alt="">`:''}${nums}</span>`;
+  }
   document.addEventListener('error',ev=>{
     const img=ev.target;
     if(img instanceof HTMLImageElement&&img.src.includes('/keywords/'))img.remove();
@@ -529,12 +545,12 @@ import { bundledIdleSprites } from './idle-sprites';
     const path=obj?(obj.cards?bundledIdleSprites[obj.id]:unitImage(obj.image)):imageFor(id);
     icon.innerHTML=path?'<img alt="" src="'+esc(path)+'">':obj&&id.startsWith('c:')?slotIllustration(obj):'';
     const def=$('reportKeywordDefinition');
-    const {value,counted,origin:src}=anchor.dataset;
+    const {value,counted,reserved,host,origin:src}=anchor.dataset;
     if(obj){
       def.textContent=obj.cards?'체력 '+obj.maxHp+' · 속도 '+obj.speed.join('~')+'\n'+obj.passives.map(p=>p.name+' · '+p.description).join('\n'):
         (id.startsWith('c:')?baseCardStats(obj)+(obj.hitCount?' · '+obj.hitCount+'타':'')+'\n':'')+(obj.description??'');
     }else{
-      const heading=(value?(counted?'위력 '+value+' · 횟수 '+counted:'현재 '+value)+' · ':'')+'최대 '+maxFor(id);
+      const heading=(reserved?'다음 턴 시작 시 '+reserved+' 얻음'+(id==='HASTE'&&host==='ts'?'(기어 배수 적용 전)':'')+' · ':value?(counted?'위력 '+value+' · 횟수 '+counted:'현재 '+value)+' · ':'')+'최대 '+maxFor(id);
       def.innerHTML=esc(heading+(src?' · 부여자 '+(game?.getUnit(src)?.name??'—'):''))+'\n'+keywordBody(id,Number(value));
     }
     const flavor=(obj??info).flavor;
@@ -655,7 +671,7 @@ import { bundledIdleSprites } from './idle-sprites';
     const mana=unit.mana===undefined||unit.maxMana===undefined
       ? '<div class="report-resource"><span>마력</span><span>— / —</span></div>'
       : `<div class="report-resource report-mana"><span>마력</span><b>${unit.mana} / ${unit.maxMana}</b><meter min="0" max="${unit.maxMana||1}" value="${unit.mana}" aria-label="마력"></meter></div>`;
-    const condition=Object.keys(heldKeywords(unit)).length||unit.pending.length||unit.counter?.remaining>0
+    const condition=Object.keys(heldKeywords(unit)).length||game.displayPending(unit).length||unit.counter?.remaining>0
       ? `<div class="report-status" aria-label="상태 효과">${statuses(unit)}</div>` : '';
     $('unitReportVitals').innerHTML=`<div class="report-resource report-hp"><span>체력</span><b>${unit.hp} / ${unit.maxHp}${unit.keywords.SHIELD?.potency?' · 보호막 '+unit.keywords.SHIELD.potency:''}</b><div class="unit-health-bar"  aria-label="체력 · 보호막 ${unit.keywords.SHIELD?.potency??0}">${healthSegments(unit)}</div></div>
       <div class="report-resource"><span>속도 범위</span><b>${unit.speed.join('~')}</b></div>

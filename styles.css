@@ -1135,6 +1135,8 @@ mark{background:#ffda80;color:#1b2536;border-radius:3px}
 .token:has(img) .fallback{display:none}
 .token .fallback{font-size:9px;overflow-wrap:anywhere}
 .token.inactive{filter:grayscale(1);opacity:.66}
+/* Gained at the next turn start; the stack already held stays a separate token. */
+.token.reserved{opacity:.45}
 .token :is(b,i,em){position:absolute;bottom:0;font:900 min(13px,calc(var(--size,32px)*.44))/1 Arial;color:white;paint-order:stroke fill;-webkit-text-stroke:2.6px #070813}
 .token b{left:0}.token i{right:0;color:#ffdf40}.token em{right:0;font-size:min(13px,calc(var(--size,32px)*.46),calc(var(--size,32px)*1.57/var(--digits)))}
 .more{background:#172339e8;border-radius:5px;font-size:min(12px,calc(var(--size)*.46))}
