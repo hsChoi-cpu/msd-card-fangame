@@ -63,6 +63,11 @@ with sync_playwright() as p:
   # Ammunition stays visible at 0.
   e("g.allies[0].keywords.TS_AMMO.potency=0");redraw()
   assert page.locator('.unit-keywords [data-host="ts"][data-token="TS_AMMO"] em').inner_text()=='0'
+  # Reserved haste shows what T.S. will really gain: base value times gear, for each reservation.
+  e("()=>{const t=g.allies[0];t.keywords.TS_GEAR.potency=3;delete t.keywords.HASTE;g.reserveKeyword(t,'HASTE',1);g.reserveKeyword(t,'HASTE',2,1);g.reserveKeyword(g.allies[1],'HASTE',2)}");redraw()
+  assert reserved('ts','HASTE').locator('b').inner_text()=='9' and reserved('reaper','HASTE').locator('b').inner_text()=='2'
+  assert e("g.allies[0].pending.filter(p=>p.id==='HASTE').map(p=>p.potency)")==[1,2]
+  gained=e("()=>{const t=g.allies[0];g.activatePending(t);return t.keywords.HASTE.potency}");assert gained==9,gained
   e("()=>{g.endTurn();g.startTurn()}");redraw()
   assert e("g.allies[2].keywords.RUPTURE.potency")==3 and page.locator('.unit-keywords [data-host="skadi"].reserved').count()==0
   assert token('skadi','RUPTURE')==1

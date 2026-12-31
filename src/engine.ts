@@ -378,7 +378,9 @@ declare const require: (path:string)=>any;
     }
     // Everything a unit will gain at the next turn start. Display only.
     displayPending(unit:Combatant):PendingKeyword[] {
-      return [...copy(unit.pending),...(xenia.depletionReserved(unit)?[{id:'XENIA_DEPLETION',potency:2}]:[])];
+      const pending=copy(unit.pending) as PendingKeyword[];
+      for(const p of pending)if(p.id==='HASTE'&&p.potency)p.potency=ts.hasteGain(this,unit,p.potency);
+      return [...pending,...(xenia.depletionReserved(unit)?[{id:'XENIA_DEPLETION',potency:2}]:[])];
     }
     displayKeywords(unit:Combatant):Record<string,KeywordInstance> {
       const result=copy(unit.keywords);

@@ -116,9 +116,10 @@
   function baseSpeed(b:HeroBattleContext,u:Combatant):number[] {
     return u.id===id&&!b.keywordActive(u,gearId)?[5,8]:u.speed;
   }
+  const hasteGain=(b:HeroBattleContext,u:Combatant,potency:number)=>active(b,u)&&potency?Math.min(99,potency*rawGear(u)):potency;
   function scaleHaste(b:HeroBattleContext,u:Combatant,potency:number):number {
     if(!active(b,u)||!potency)return potency;
-    const multiplier=rawGear(u), scaled=Math.min(99,potency*multiplier);
+    const multiplier=rawGear(u), scaled=hasteGain(b,u,potency);
     b.note(`${u.name}: [가속] 신속 기본 ${potency} × 기어 ${multiplier} → 획득 위력 ${scaled}`);
     return scaled;
   }
@@ -213,7 +214,7 @@
     rules:{cardPower,cardDamage,onEffect}
   };
   const api={
-    hero,keywords,initialize,beforeSlots,afterSlots,baseSpeed,scaleHaste,onManaGain,onBurnDamage,endTurn,captureUse,
+    hero,keywords,initialize,beforeSlots,afterSlots,baseSpeed,scaleHaste,hasteGain,onManaGain,onBurnDamage,endTurn,captureUse,
     protectedKeyword:(key:string)=>key===gearId||key===ammoId,
     assignmentError:(u:Combatant,c:CardDefinition)=>u.id===id&&ammo(u)<(requirements[c.id]??0)?`탄환 부족 · 필요 ${requirements[c.id]} / 보유 ${ammo(u)}`:'',
     hitCount:(b:HeroBattleContext,u:Combatant,c:CardDefinition)=>c.id===barrage.id?(state(b,c)?.ammo??ammo(u)):(c.hitCount??1),

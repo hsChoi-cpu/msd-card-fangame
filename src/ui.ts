@@ -545,12 +545,12 @@ import { bundledIdleSprites } from './idle-sprites';
     const path=obj?(obj.cards?bundledIdleSprites[obj.id]:unitImage(obj.image)):imageFor(id);
     icon.innerHTML=path?'<img alt="" src="'+esc(path)+'">':obj&&id.startsWith('c:')?slotIllustration(obj):'';
     const def=$('reportKeywordDefinition');
-    const {value,counted,reserved,host,origin:src}=anchor.dataset;
+    const {value,counted,reserved,origin:src}=anchor.dataset;
     if(obj){
       def.textContent=obj.cards?'체력 '+obj.maxHp+' · 속도 '+obj.speed.join('~')+'\n'+obj.passives.map(p=>p.name+' · '+p.description).join('\n'):
         (id.startsWith('c:')?baseCardStats(obj)+(obj.hitCount?' · '+obj.hitCount+'타':'')+'\n':'')+(obj.description??'');
     }else{
-      const heading=(reserved?'다음 턴 시작 시 '+reserved+' 얻음'+(id==='HASTE'&&host==='ts'?'(기어 배수 적용 전)':'')+' · ':value?(counted?'위력 '+value+' · 횟수 '+counted:'현재 '+value)+' · ':'')+'최대 '+maxFor(id);
+      const heading=(reserved?'다음 턴 시작 시 '+reserved+' 얻음'+' · ':value?(counted?'위력 '+value+' · 횟수 '+counted:'현재 '+value)+' · ':'')+'최대 '+maxFor(id);
       def.innerHTML=esc(heading+(src?' · 부여자 '+(game?.getUnit(src)?.name??'—'):''))+'\n'+keywordBody(id,Number(value));
     }
     const flavor=(obj??info).flavor;
