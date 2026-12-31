@@ -79,8 +79,13 @@ with sync_playwright() as p:
   c('#closeUnitDetail')
   slot=e("g.allies.flatMap(a=>a.slots).find(s=>engine.isAttack(g.cardForSlot(s)?.type))?.id")
   print('attacker',slot)
-  c(f'#heroes [data-slot="{slot}"]')
-  c('#enemyFront [data-direct]')
+  assert page.locator('[data-direct],.direct-target').count()==0
+  # Every enemy summon can be aimed at by dragging an attack onto its own slot.
+  for i in range(page.locator('#enemyFront [data-intent]').count()):
+   intent=page.locator('#enemyFront [data-intent]').nth(i);iid=intent.get_attribute('data-intent')
+   page.locator(f'#heroes [data-slot="{slot}"]').drag_to(intent)
+   assert e("([s,i])=>{const a=g.allies.flatMap(u=>u.slots).find(x=>x.id===s);return a.targetIntentId===i||a.targetSlotId===i}",[slot,iid]),iid
+  e("s=>g.aimAtSlot(s,g.allIntents().find(i=>i.ownerId.startsWith('summon-')).id)",slot)
   assert e("g.allies.some(u=>u.slots.some(s=>s.targetId?.startsWith('summon-')))")
   e("document.documentElement.classList.add('reduced-motion')")
   c('#execute')

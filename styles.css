@@ -1088,8 +1088,6 @@ body.battle-active .front-line:is([data-count="3"],[data-count="4"]) .hero-body 
   height:clamp(18px,calc(100cqh / var(--rows) - 94px),12dvh)
 }
 .front-line:is([data-count="3"],[data-count="4"]) .unit-keywords {max-height:16px}
-.front-line .direct-target {position:absolute;right:6%;top:14%;z-index:4;padding:0 3px;line-height:1.2;font-size:14px;background:#491c2e;color:#ffb9b9;border:1px solid #d1898f;border-radius:50%}
-.playing-turn .direct-target {visibility:hidden}
 .intent-connections .allied-arrow {stroke:#83ead1}
 .summon-inspection .unit-report-tabs button:disabled {display:none}
 .summon-inspection .unit-report-tabs {grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -1106,7 +1104,6 @@ body.battle-active .front-line .unit-keywords {scrollbar-width:none;}
 body.battle-active .has-front .boss-portrait { flex:0 1 auto; }
 body.battle-active .has-front .body-target {background:#182136c9;color:#edf2ff;z-index:2;top:28px;left:auto;right:12px;width:auto}
 body.battle-active .has-front .arena-heading {color:#19314b;opacity:1}
-body.battle-active .front-line .direct-target:hover { background:#ab4559; }
 body.battle-active .has-front .unit-keywords .keyword {line-height:1.05;}
 
 /* V6.9.1 · combat tokens and report index */
@@ -1153,7 +1150,6 @@ body.battle-active #bossSprite.harpy{height:min(18dvh,172px);width:min(100%,200p
 body.battle-active .front-line[data-count="4"]{transform:translateY(3%)}
 body.battle-active .front-line[data-count="4"] .unit-keywords{--size:min(16px,calc(100cqw / var(--cols) * .89))}
 body.battle-active .front-line .unit-keywords:has(.token:nth-child(7)){--size:min(17px,calc(100cqw / 6 * .89))}
-body.battle-active .front-line .direct-target{z-index:7}
 @media(max-height:800px){
  body.battle-active .front-line:is([data-count="3"],[data-count="4"]){--action-slot-size:21px}
  body.battle-active .front-line:is([data-count="3"],[data-count="4"]) .hex-speed{height:15px}
@@ -1255,7 +1251,6 @@ body.battle-active .battle-arena:has(#troupe:not(:empty)){grid-template-columns:
 body.battle-active .battle-arena.has-front:has(#troupe:not(:empty)){grid-template-columns:1.15fr .53fr 10px .53fr .87fr 1fr}
 body.battle-active .battle-arena:has(#troupe article:nth-child(2)){--action-slot-size:min(4.2vw,6dvh)}
 #troupe .battle-hero{position:relative;--unit-depth:2}
-#troupe .direct-target{position:absolute;right:0;top:35%;z-index:6;padding:2px}
 #troupe img.unit-sprite-image,#enemyFront .summon-unit:not([data-kind=scent]) img.unit-sprite-image{scale:-1 1;filter:drop-shadow(0 0 4px #ae63ff) drop-shadow(0 0 1px #f4dcff)}
 #troupe .battle-unit-vitals.bound{grid-template-rows:auto 13px auto}
 .wake{text-align:center;background:#1a0e30ee;color:#f1ddff;font-size:clamp(10px,.82vw,13px);font-weight:bold;padding:3px;border:1px solid #af78dd;border-radius:6px}
@@ -1266,7 +1261,7 @@ body.battle-active .battle-arena:has(#troupe article:nth-child(2)){--action-slot
 .pending-watch{position:absolute;bottom:calc(100% + min(11dvh,100px));right:0;pointer-events:none}
 .pending-watch img,.stage-card img{height:42px;filter:drop-shadow(0 0 7px #af4dff);transform-origin:center top;animation:swing .5s infinite alternate ease-in-out}
 @keyframes swing{from{transform:rotate(-26deg)}to{transform:rotate(26deg)}}
-#battleArena.showtime :is(.hero-slots,.battle-intents,.direct-target){visibility:hidden}
+#battleArena.showtime :is(.hero-slots,.battle-intents){visibility:hidden}
 .stage-focus{filter:drop-shadow(0 0 10px #cf8aff)}
 .stage-card{position:absolute;z-index:70;transform:translateX(-50%);width:230px;background:linear-gradient(155deg,#412a55,#141325);color:#faf3ff;text-align:center;border:1px solid #e5c588;border-radius:9px;padding:10px;box-shadow:0 6px 20px #15072b99;animation:card-glint .65s ease}
 .stage-card>*{display:block;margin:3px auto}

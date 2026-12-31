@@ -1082,7 +1082,6 @@ import { bundledIdleSprites } from './idle-sprites';
             <button type="button" class="${enemy?'intent drop-intent':'slot equipped'} ${linked.has(slot.id)||slot.targetIntentId?'linked':''}" ${enemy?'data-intent':'data-slot'}="${esc(slot.id)}" data-auto aria-label="${label}"><span class="action-art">${slotIllustration(card)}</span></button></div>`:''}</div>
           <button type="button" class="unit-sprite hero-body" data-unit="${esc(u.id)}" aria-label="${esc(u.name)} 전투 정보" aria-haspopup="dialog">${spriteMarkup(u)}</button>
           ${battleVitals(u)}
-          ${enemy&&planning&&u.summon.id!=='scent'?`<button class="direct-target" data-direct="${esc(u.id)}" title="합 없이 공격" aria-label="${esc(u.name)} 직접 공격">◎</button>`:''}
         </article>`;
       }).join('');
     }
@@ -1314,7 +1313,7 @@ import { bundledIdleSprites } from './idle-sprites';
         const label=x.card.name+' · '+cardTypeLabel(x.card,game.cardHitCount(u,x.card))+' · 위력 '+game.previewPower(u,x.card,t)+' · 속도 '+x.speed+' → '+(t?.name??'')
         return '<div class="boss-action-wrap"><span class="hex-speed enemy-hex">'+x.speed+'</span><button class="intent drop-intent '+(pair?'linked':'')+'" data-intent="'+esc(x.id)+'" aria-label="'+esc(label)+'"><span class="action-art">'+slotIllustration(x.card)+'</span></button></div>'
       }).join('')
-      return '<article class="battle-hero enthralled" style="order:'+u.formationIndex+'"><div class="hero-slots">'+slots+'</div><button class="hero-body unit-sprite" data-unit="'+u.id+'" aria-label="'+esc(u.name)+' 전투 정보">'+spriteMarkup(u)+'</button>'+battleVitals(u)+(planning?'<button class="direct-target" data-direct="'+u.id+'" aria-label="직접 공격">◎</button>':'')+'</article>'
+      return '<article class="battle-hero enthralled" style="order:'+u.formationIndex+'"><div class="hero-slots">'+slots+'</div><button class="hero-body unit-sprite" data-unit="'+u.id+'" aria-label="'+esc(u.name)+' 전투 정보">'+spriteMarkup(u)+'</button>'+battleVitals(u)+'</article>'
     }).join('')
     $('heroes').innerHTML=game.allies.map((u:Combatant,index:number)=>{
       if(u.side==='ENEMY')return '';
@@ -1354,7 +1353,7 @@ import { bundledIdleSprites } from './idle-sprites';
       const stage=planning?'행동 지정 단계':game.status==='REVIEW'?'턴 결과':'훈련 종료';
       $('battleStage').textContent=`훈련 · ${hero.name} · ${stage}`;
     }
-    $('stageHelp').textContent=planning&&abra.active(game)?'아군 슬롯과 카드를 선택한 뒤 적 슬롯을 클릭하세요. 합 없이 슬롯 공격은 Shift + 클릭, 잔향 직접 공격은 ◎':planning?'① 아군 슬롯 선택 → ② 일반 카드 장착 또는 특수 카드 즉시 발동 → ③ 적 슬롯으로 드래그해 합 연결':game.status==='REVIEW'?'효과 처리가 끝나면 다음 턴이 시작됩니다.':trainingHeroId?'다시 시작하거나 마법 소녀 화면으로 돌아갈 수 있습니다.':'편성 화면에서 새 전투를 시작할 수 있습니다.';
+    $('stageHelp').textContent=planning&&abra.active(game)?'아군 슬롯에 카드를 장착한 뒤 적 슬롯으로 드래그하세요. 합 없이 슬롯 공격은 Shift + 클릭':planning?'① 아군 슬롯 선택 → ② 일반 카드 장착 또는 특수 카드 즉시 발동 → ③ 적 슬롯으로 드래그해 합 연결':game.status==='REVIEW'?'효과 처리가 끝나면 다음 턴이 시작됩니다.':trainingHeroId?'다시 시작하거나 마법 소녀 화면으로 돌아갈 수 있습니다.':'편성 화면에서 새 전투를 시작할 수 있습니다.';
     $('execute').classList.toggle('hidden',!planning);$('execute').disabled=!!game.pendingDiscards?.length;
     $('clearSlot').disabled=!planning||!selected?.cardUid;
     $('autoAssign').disabled=!planning||!!game.pendingDiscards?.length;
@@ -1421,12 +1420,6 @@ import { bundledIdleSprites } from './idle-sprites';
     }
     if(playback||game.status!=='PLANNING')return;
     const slotEl=target.closest<HTMLElement>('[data-slot]');
-    const direct=target.closest<HTMLElement>('[data-direct]');
-    if(direct){
-      if(game.targetUnit(selectedSlotId,direct.dataset.direct))renderBattle();
-      else toast('아군 슬롯에 공격 카드를 먼저 장착하세요.');
-      return;
-    }
     if(slotEl?.hasAttribute('data-auto'))return;
     if(slotEl){selectedSlotId=slotEl.dataset.slot!;renderBattle();return;}
     const cardEl=target.closest<HTMLElement>('[data-card]');

@@ -51,6 +51,12 @@ with sync_playwright() as p:
   assert page.locator('#troupe .wake').count()==2
   assert page.locator('#heroes article').count()==1
   assert page.locator('#troupe [data-intent]').count()>0
+  assert page.locator('[data-direct],.direct-target').count()==0
+  slot=e("g.allies.filter(a=>a.side!=='ENEMY').flatMap(a=>a.slots).find(s=>RaidEngine.isAttack(g.cardForSlot(s)?.type))?.id")
+  assert slot
+  intent=page.locator('#troupe [data-intent]').first;iid=intent.get_attribute('data-intent')
+  page.locator(f'#heroes [data-slot="{slot}"]').drag_to(intent)
+  assert e("([s,i])=>{const a=g.allies.flatMap(u=>u.slots).find(x=>x.id===s);return a.targetIntentId===i||a.targetSlotId===i}",[slot,iid])
   page.locator('#troupe [data-intent]').first.hover()
   assert page.is_visible('#enemySkillInfo.visible')
   page.mouse.move(1,1)
