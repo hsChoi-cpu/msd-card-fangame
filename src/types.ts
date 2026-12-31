@@ -133,7 +133,7 @@ interface PlayableHero extends HeroTemplate {
   generatedCards?: readonly CardDefinition[];
 }
 
-interface BattlePlaybackUnit {
+interface BattlePlaybackUnit {maxHp:number;
   id:string;
   hp:number;
   mana?:number;

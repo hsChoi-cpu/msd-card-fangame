@@ -1,3 +1,4 @@
+import {createSoundBoard,type SoundSettings} from './sound';
 import { playBattleFrames } from './battle-playback';
 import { icons } from './icons';
 import { references } from './references';
@@ -26,7 +27,14 @@ import { bundledIdleSprites } from './idle-sprites';
   let trainingHeroId:string|null=null;
   let handledResult=false;
   let revealTimer:ReturnType<typeof setTimeout>|undefined;
-  let audioContext:AudioContext|undefined;
+  const SOUND_SAVE='magical-girls-city:sound:v1';
+  const defaultSound:SoundSettings={enabled:true,volume:.6};
+  let soundSettings:SoundSettings={...defaultSound};
+  try {
+    const saved=JSON.parse(localStorage.getItem(SOUND_SAVE)||'null');
+    if(typeof saved?.enabled==='boolean'&&saved.volume>=0&&saved.volume<=1)soundSettings={enabled:saved.enabled,volume:saved.volume};
+  } catch {}
+  const sound=createSoundBoard(soundSettings);
   let raidAnnouncement='';
   const originalHeroes=HEROES as PlayableHero[];
   const collectionRoster=originalHeroes;
@@ -942,20 +950,7 @@ import { bundledIdleSprites } from './idle-sprites';
     if(music.getAttribute('src'))void music.play().catch(()=>{});
   }
   function playRaidTick():void {
-    const context=audioContext;
-    if(!context||context.state!=='running')return;
-    const oscillator=context.createOscillator();
-    const gain=context.createGain();
-    const at=context.currentTime;
-    oscillator.type='triangle';
-    oscillator.frequency.setValueAtTime(880,at);
-    oscillator.frequency.exponentialRampToValueAtTime(360,at+.07);
-    gain.gain.setValueAtTime(.06,at);
-    gain.gain.exponentialRampToValueAtTime(.001,at+.09);
-    oscillator.connect(gain).connect(context.destination);
-    oscillator.start(at);
-    oscillator.stop(at+.1);
-    oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
+    sound.play('tick');
   }
   function enterRaidScreen():void {
     const marker=$('raidMarker');
@@ -972,12 +967,7 @@ import { bundledIdleSprites } from './idle-sprites';
     const final=after>before&&after===campaign.regularClearCount;
     if(final){
       raidMusic().pause();
-      try {
-        if(typeof AudioContext!=='undefined'){
-          audioContext??=new AudioContext();
-          void audioContext.resume().catch(()=>{});
-        }
-      } catch {}
+      sound.unlock();
     }
     const finish=()=>{
       revealTimer=undefined;
@@ -1254,7 +1244,8 @@ import { bundledIdleSprites } from './idle-sprites';
       arena:$('battleArena'),overlay,
       cardType:type=>T[type]||type,
       keywordName:id=>PLAYER_KEYWORDS[id]?.name??K[id]??id,
-      render:frame=>renderPlaybackFrame(frame,displayedHero)
+      render:frame=>renderPlaybackFrame(frame,displayedHero),
+      sound:sound.play
     },controller.signal).catch(error=>console.error('전투 연출 재생 실패',error)).finally(()=>{
       overlay.remove();
       if(playback!==controller||game!==battle||screen!=='battle')return;
@@ -1281,6 +1272,7 @@ import { bundledIdleSprites } from './idle-sprites';
     hideBothSlotInfos();
     if((game.status==='WON'||game.status==='LOST')&&!handledResult){
       handledResult=true;
+      sound.play(game.status==='WON'?'win':'lose');
       if(!trainingHeroId&&raidRoute&&game.status==='WON'){
         const previous=raidProgress;
         raidProgress=campaign.recordClear(previous,raidRoute.index,raidRoute.difficulty);
@@ -1611,6 +1603,29 @@ import { bundledIdleSprites } from './idle-sprites';
   $('homeSettings').addEventListener('click',()=>$('settingsPanel').classList.remove('hidden'));
   $('closeSettings').addEventListener('click',()=>$('settingsPanel').classList.add('hidden'));
   $('animationsToggle').addEventListener('change',ev=>document.documentElement.classList.toggle('reduced-motion',!(ev.target as HTMLInputElement).checked));
+  function applySound(next:SoundSettings):void {
+    soundSettings=next;
+    sound.configure(next);
+    const percent=Math.round(next.volume*100);
+    ($('soundToggle') as unknown as HTMLInputElement).checked=next.enabled;
+    ($('soundVolume') as unknown as HTMLInputElement).value=String(percent);
+    $('soundVolume').disabled=!next.enabled;
+    $('soundVolumeValue').textContent=percent+'%';
+  }
+  function saveSound(next:SoundSettings):void {
+    applySound(next);
+    try { localStorage.setItem(SOUND_SAVE,JSON.stringify(next)); } catch {}
+  }
+  applySound(soundSettings);
+  $('soundToggle').addEventListener('change',ev=>{saveSound({...soundSettings,enabled:(ev.target as HTMLInputElement).checked});sound.play('click');});
+  $('soundVolume').addEventListener('input',ev=>saveSound({...soundSettings,volume:Number((ev.target as HTMLInputElement).value)/100}));
+  $('soundVolume').addEventListener('change',()=>sound.play('hit'));
+  for(const type of ['pointerdown','keydown'])document.addEventListener(type,()=>sound.unlock(),true);
+  document.addEventListener('click',ev=>{
+    const button=(ev.target as HTMLElement).closest?.('button');
+    if(button)sound.play(button.matches('[data-card]')?'card':'click');
+  },true);
+  document.addEventListener('drop',()=>sound.play('card'),true);
   $('closeCharacterDetail').addEventListener('click',()=>{
     closeKeywordPopover();
     clearDetail();
@@ -1654,6 +1669,7 @@ import { bundledIdleSprites } from './idle-sprites';
     confirm.disabled=true;
     try {
       localStorage.removeItem(RAID_SAVE);
+      localStorage.removeItem(SOUND_SAVE);
     } catch {
       resetError.textContent='브라우저에 저장된 게임 데이터를 삭제하지 못했습니다.';
       resetError.classList.remove('hidden');
@@ -1682,6 +1698,7 @@ import { bundledIdleSprites } from './idle-sprites';
     selectedSlotId=null;
     trainingHeroId=null;
     ($('animationsToggle') as HTMLInputElement).checked=true;
+    applySound({...defaultSound});
     document.documentElement.classList.remove('reduced-motion');
     ($('characterSearch') as HTMLInputElement).value='';
     ($('ownershipFilter') as HTMLSelectElement).value='all';
