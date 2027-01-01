@@ -674,7 +674,7 @@ body.battle-active .enemy-side #targetBody {
   position: fixed;
   z-index: 15;
   width: var(--keyword-size, 240px);
-  height: var(--keyword-size, 240px);
+  height: var(--keyword-height, var(--keyword-size, 240px));
   aspect-ratio: 1;
   padding: 12px;
   overflow: auto;
@@ -1694,4 +1694,70 @@ body.night .codex-paper .ref-unique { color:#865407; }
   .codex-text .archive-body { padding:14px 0 0; }
   .summon-art .night-art { height:min(150px,calc(110px/var(--ratio,1))); }
   .formation-start { width:100%; min-height:58px; }
+}
+
+/* Marian: sleep, dreams and permanent departure. */
+.dream-name.sweet { color:#ffb3d1; }
+.dream-name.nightmare { color:#b48cff; }
+/* On the light paper of the report and the codex. */
+.dream.sweet > strong { color:#b0316d; }
+.dream.nightmare > strong { color:#5a2bb8; }
+.unit-report .dream .effect-copy { padding:0; border:0; background:none; }
+.dreams { margin-top:14px; display:grid; gap:8px; }
+.dreams h4 { margin:0; }
+.dream { padding:9px 11px; border-left:3px solid #e77aa8; background:#ffb3d140; }
+.dream.nightmare { border-color:#7d4fe0; background:#5b2bc21f; }
+.dream > small { margin-left:8px; opacity:.75; }
+.sleep-fx, .eternal-fx { position:absolute; inset:0; pointer-events:none; z-index:2; }
+.sleep-fx i, .eternal-fx i {
+  position:absolute; width:84%; height:46%; border-radius:50%;
+  background:
+    radial-gradient(circle at 24% 38%, #fff 0 1.1px, transparent 1.9px),
+    radial-gradient(circle at 66% 26%, #fff 0 1.4px, transparent 2.2px),
+    radial-gradient(circle at 80% 62%, #ffe9a8 0 1.1px, transparent 1.9px),
+    radial-gradient(ellipse, #d9c2ffb8 8%, #b793ff6b 46%, transparent 71%);
+  animation:dream-drift 4.2s ease-in-out infinite alternate;
+}
+.sleep-fx i:nth-child(1) { left:-20%; bottom:-6%; }
+.sleep-fx i:nth-child(2) { right:-20%; bottom:2%; animation-delay:-1.6s; }
+.sleep-fx i:nth-child(3) { left:12%; bottom:-14%; animation-delay:-2.9s; }
+.sleep-fx b {
+  position:absolute; left:58%; top:2%; color:#efe3ff; font:italic 800 clamp(13px,1.5vw,23px)/1 Georgia,serif;
+  text-shadow:0 0 5px #7c4de0,0 1px 2px #2b1657; opacity:0; animation:doze 3s ease-out infinite;
+}
+.sleep-fx b:nth-of-type(2) { animation-delay:1s; font-size:clamp(11px,1.2vw,18px); }
+.sleep-fx b:nth-of-type(3) { animation-delay:2s; font-size:clamp(9px,1vw,15px); }
+@keyframes dream-drift { from { translate:-4% 2%; opacity:.72; } to { translate:5% -5%; opacity:1; } }
+@keyframes doze { 0% { opacity:0; translate:0 30%; } 25% { opacity:1; } 100% { opacity:0; translate:90% -150%; } }
+.battle-hero.asleep .unit-sprite-image { filter:saturate(.72) brightness(.84); }
+.battle-hero.asleep .hero-slots { filter:grayscale(1) brightness(.62); opacity:.6; }
+.battle-hero.asleep .slot { border-style:dashed; cursor:not-allowed; }
+.eternal-fx i {
+  width:150%; height:72%; opacity:0;
+  background:
+    radial-gradient(circle at 28% 34%, #e6d2ff 0 1.2px, transparent 2px),
+    radial-gradient(circle at 70% 58%, #fff 0 1.3px, transparent 2.1px),
+    radial-gradient(ellipse, #43128ff2 12%, #2a0a63b8 48%, transparent 72%);
+  animation:eternal-wrap 4s ease-in-out both; animation-delay:var(--elapsed,0ms);
+}
+.eternal-fx i:nth-child(1) { left:-40%; bottom:-18%; --from:-45%; }
+.eternal-fx i:nth-child(2) { right:-40%; bottom:4%; --from:45%; }
+.eternal-fx i:nth-child(3) { left:-38%; bottom:28%; --from:-45%; }
+.eternal-fx i:nth-child(4) { right:-36%; bottom:46%; --from:45%; }
+@keyframes eternal-wrap { 0% { opacity:0; translate:var(--from) 20%; } 35%,62% { opacity:1; translate:0 0; } 100% { opacity:0; translate:0 -30%; scale:1.25; } }
+@keyframes eternal-fade { 0%,38% { opacity:1; filter:none; } 100% { opacity:0; filter:brightness(.35) saturate(.5) blur(3px); } }
+@keyframes eternal-shadow { to { opacity:0; } }
+@keyframes eternal-label { 0%,80% { opacity:0; } 100% { opacity:.85; } }
+.battle-hero.departed .unit-sprite-image { animation:eternal-fade 4s ease-in both; animation-delay:var(--elapsed,0ms); }
+body.battle-active .battle-arena .departed .unit-sprite::before { animation:eternal-shadow 4s ease-in both; animation-delay:var(--elapsed,0ms); }
+.departed-label {
+  position:absolute; inset:auto 0 12%; text-align:center; font-size:clamp(10px,1vw,14px); font-weight:700; color:#d9c4ff;
+  text-shadow:0 0 6px #43128f,0 1px 2px #16063a; animation:eternal-label 4s both; animation-delay:var(--elapsed,0ms);
+}
+.battle-hero.departed .battle-unit-vitals { opacity:.55; }
+:root.reduced-motion :is(.sleep-fx *,.departed *) { animation-duration:1ms!important; animation-delay:0ms!important; animation-iteration-count:1!important; }
+:root.reduced-motion .sleep-fx :is(i,b) { animation:none!important; opacity:.9; }
+@media(prefers-reduced-motion:reduce){
+  .departed * { animation-duration:1ms!important; animation-delay:0ms!important; }
+  .sleep-fx :is(i,b) { animation:none!important; opacity:.9; }
 }

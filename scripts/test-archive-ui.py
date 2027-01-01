@@ -3,7 +3,7 @@ import json,os
 from playwright.sync_api import sync_playwright
 KEY='magical-girls-city:raid-progress:v1'
 SHOTS=os.environ.get('SHOTS')
-ALL={'developerUnlock':True,'extraClears':['%d:OMEN'%i for i in range(4)]}
+ALL={'developerUnlock':True,'extraClears':['%d:OMEN'%i for i in range(5)]}
 CLEAR="""([list,pairs])=>{const box=s=>document.querySelector(s).getBoundingClientRect(),bad=[];
  for(const s of list){const b=box(s);if(!b.width||!b.height||b.left<-1||b.top<-1||b.right>innerWidth+1||b.bottom>innerHeight+1)bad.push([s,b.left,b.top,b.right,b.bottom].join(' '))}
  for(const [a,b] of pairs){const x=box(a),y=box(b);if(x.left<y.right-1&&y.left<x.right-1&&x.top<y.bottom-1&&y.top<x.bottom-1)bad.push(a+' overlaps '+b)}
@@ -26,7 +26,7 @@ with sync_playwright() as p:
  page=open_page();page.click('#openCollection')
  assert page.inner_text('#unlockProgress')=='보유 0 / 14명' and page.locator('.hero-tile.locked').count()==14
  assert page.inner_text('.hero-train')=='아바돈 OMEN 클리어 시 해금' and page.locator('[data-train]').count()==0
- page.click('[data-detail="montre"]');assert page.inner_text('.hero-train')=='미보유'
+ page.click('[data-detail="montre"]');assert page.inner_text('.hero-train')=='메리앤 OMEN 클리어 시 해금'
  page.close()
 
  # Filters, cards, tabs kept between characters, and training.

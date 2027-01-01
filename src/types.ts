@@ -145,6 +145,7 @@ interface BattlePlaybackUnit {maxHp:number;
   keywords:Record<string,KeywordInstance>;
   pending:PendingKeyword[];
   counter: {remaining:number}|null;
+  dream?:string;
 }
 interface BattlePlaybackFrame {
   event:BattleEvent;

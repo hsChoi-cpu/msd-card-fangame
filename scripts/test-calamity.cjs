@@ -3,7 +3,7 @@ require('../.test-dist/abaddon.js');
 const {bosses,partyLimit,readProgress,recordClear,isUnlocked,isHeroUnlocked}=require('../.test-dist/raid.js');
 const {RaidBattle,HEROES}=require('../.test-dist/engine.js');
 
-// The same data as OMEN, except for the party.
+// The same data as OMEN, except for the party. Marian's free party is covered in test-marian.cjs.
 for(const boss of bosses.slice(0,4)){
   const {OMEN,CALAMITY}=boss.encounters,{fixedParty,...shared}=OMEN;
   assert.equal(fixedParty.length,3);
@@ -12,7 +12,7 @@ for(const boss of bosses.slice(0,4)){
 }
 for(let i=0;i<4;i++)assert.equal(partyLimit(i,'CALAMITY'),3);
 
-// Normal progress now runs through all four bosses, and heroes still come from OMEN only.
+// Normal progress now runs through the first four bosses, and heroes still come from OMEN only.
 let p=readProgress(null);
 for(let i=0;i<4;i++){
   const id=bosses[i].encounters.OMEN.fixedParty[0];

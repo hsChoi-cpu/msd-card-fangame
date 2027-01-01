@@ -55,7 +55,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
   function toast(msg:string) { const t=$('toast');t.textContent=msg;t.classList.remove('hidden');clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>t.classList.add('hidden'),3200); }
   function allSlots(){return game?game.friendlySlots():[];}
   function selectedSlot():any{return allSlots().find((s:any)=>s.id===selectedSlotId)||null;}
-  function selectedHero():any{const s=selectedSlot();return s?game.getUnit(s.ownerId):game.allies.find((u:any)=>u.hp>0&&u.side==='ALLY')||game.allies[0];}
+  function selectedHero():any{const s=selectedSlot();return s?game.getUnit(s.ownerId):game.allies.find((u:any)=>u.hp>0&&u.side==='ALLY')||game.allies[0]||game.departed[0];}
   // A keyword whose potency or count is 0 is not held. Gauges still show when empty: ammunition, and seconds while time is stopped.
   function heldKeywords(u:Combatant,snapshot=false):Record<string,KeywordInstance> {
     const keywords:Record<string,KeywordInstance>=snapshot?u.keywords:game.displayKeywords(u);
@@ -332,6 +332,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
   let reportKeywords=keywordCatalog(K,raidKeywordGroups);
   const reha=(window as any).Reha;
   const abra=(window as any).Abraxas;
+  const marian=(window as any).Marian;
   const spirits=[...(window as any).RaidEngine.SPIRITS,abra.scent,city.horse,city.bird];
   const related:Record<string,string[]>={quixote:['rocinante'],ousia:['bird'],reaper:['archer','soldier'],abra:['scent']};
   const groups=[...HEROES,...raidBosses.flatMap(x=>x?[x.encounters.OMEN]:[]).filter(Boolean),...spirits];
@@ -341,8 +342,10 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     for(const p of g.passives||[])objects.set('p:'+p.id,p);
   }
   for(const u of spirits)objects.set('s:'+u.id,u);
+  objects.set('c:'+marian.wakeCard.id,marian.wakeCard);
+  for(const d of marian.dreams)objects.set('p:'+d.id,d);
   const order=Object.keys(icons);
-  const limits:Record<string,number>={...reha.limits,...city.limits,...(window as any).Noctua.limits,...(window as any).Montre.limits,YVONNE_SEED:5,XENIA_LUCK:1000,XENIA_DEPLETION:2,WHITNEY_ARM:5,WHITNEY_LEG:5,VERONICA_GOLDEN:1,VERONICA_HONOR:1,VERONICA_CRACK:1,VERONICA_WARD:1,UNION_ATTACHMENT:5,UNION_OBSESSION:1,UNION_MENTAL:10,UNION_OBSERVATION:5,EDEN_CHAIN:1,EDEN_WORK:5,EDEN_BREACH:3,EDEN_SHAKE:10,INCAPACITATED:1,LOCKDOWN:1,TAUNT:1,TS_GEAR:5,TS_AMMO:6,SKADI_STANCE:1,SKADI_MARK:1,SKADI_AIM:4,REAPER_SOUL:20,REAPER_WILL:1,REAPER_DELUSION:1,IDEAL:10,FLIGHT:1,ABADDON_HUNGER:5,ABADDON_SATIETY:10,ABADDON_FRUSTRATION:3};
+  const limits:Record<string,number>={...reha.limits,...city.limits,...(window as any).Noctua.limits,...(window as any).Montre.limits,...marian.limits,YVONNE_SEED:5,XENIA_LUCK:1000,XENIA_DEPLETION:2,WHITNEY_ARM:5,WHITNEY_LEG:5,VERONICA_GOLDEN:1,VERONICA_HONOR:1,VERONICA_CRACK:1,VERONICA_WARD:1,UNION_ATTACHMENT:5,UNION_OBSESSION:1,UNION_MENTAL:10,UNION_OBSERVATION:5,EDEN_CHAIN:1,EDEN_WORK:5,EDEN_BREACH:3,EDEN_SHAKE:10,INCAPACITATED:1,LOCKDOWN:1,TAUNT:1,TS_GEAR:5,TS_AMMO:6,SKADI_STANCE:1,SKADI_MARK:1,SKADI_AIM:4,REAPER_SOUL:20,REAPER_WILL:1,REAPER_DELUSION:1,IDEAL:10,FLIGHT:1,ABADDON_HUNGER:5,ABADDON_SATIETY:10,ABADDON_FRUSTRATION:3};
   const keyOf=(id:string)=>id.startsWith('MARK:')?'MARK':id;
   const maxFor=(id:string)=>limits[id]??(id.startsWith('YVONNE_')?1:99);
   const imageFor=(id:string)=>icons[keyOf(id)]?'assets/keywords/'+icons[keyOf(id)]:'';
@@ -437,7 +440,15 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     const snapshot=playbackFrame?.units.find(u=>u.id==='ousia')
     if(el){showUnitDetail(snapshot?{...o,...snapshot}:o,el);renderUnitReportTab('gallery')}
   })
-  function keywordBody(id:string,val?:number,links=false){
+  // The dream a girl is having right now, in the state that is on screen.
+  function dreamOn(u:any){
+    if(!u||screen!=='battle')return undefined;
+    return marian.dreamOf(playbackFrame?.units.find(s=>s.id===u.id)??u);
+  }
+  const dreamLabel=(d:any)=>`<b class="dream-name ${d.nightmare?'nightmare':'sweet'}">${esc(d.name)}</b>`;
+  const dreamList=()=>'<section class="dreams"><h4>꿈의 종류</h4>'+marian.dreams.map(d=>
+    `<article class="dream ${d.nightmare?'nightmare':'sweet'}"><strong>${esc(d.name)}</strong><small>${marian.kindOf(d)}</small>${effectDescription(d.description.split('\n').map(line=>'[수면 해제 시] '+line).join('\n'),'',false)}${flavorMarkup(d.flavor)}</article>`).join('')+'</section>';
+  function keywordBody(id:string,val?:number,links=false,unit:any=inspectedUnit){
     const info=reportKeywords.get(id);if(!info)return '';
     const lines=info.tooltip.split('\n');
     let stage=-1;
@@ -445,6 +456,10 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     const html=(links?linked(info.tooltip,id):esc(info.tooltip)).split('\n');
     if(id==='HYPNOSIS'&&val===10)html.unshift('<mark>다음 턴 정신 지배 예정</mark>');
     if(id==='CANVAS')html.push('현재 칠해진 색',...[0,1,2].map(j=>swatch(screen!=='battle'?undefined:(inspectedUnit?.canvas??game?.getUnit('ousia')?.canvas)?.[j],true)));
+    if(id==='MARIAN_LAND'){
+      const d=dreamOn(unit);
+      html.push('\n현재 꾸고 있는 꿈','-'+(d?dreamLabel(d):''),'\n수면 해제 시 효과',...(d?d.description.split('\n'):['']).map(line=>'-'+esc(line)));
+    }
     return html.map((line,i)=>i===stage?'<mark>'+line+'</mark>':line).join('\n');
   }
   function summonDetail(d:any,unit?:Combatant){
@@ -458,7 +473,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     <section class="summon-group"><h3>패시브</h3>${passiveDescriptions(d.passives,true,unit)}</section>
     <section class="summon-group"><h3>사용 카드</h3>${cards}</section></article>`;
   }
-  const bossKey=(name:string):string=>({'량아 레하':'reha','아브락사스':'abra','에덴':'eden','아바돈':'abaddon'}[name]||'none');
+  const bossKey=(name:string):string=>({'량아 레하':'reha','아브락사스':'abra','에덴':'eden','아바돈':'abaddon','메리앤':'marian'}[name]||'none');
   const uniqueKeywords=(id:string)=>order.filter(k=>unique(k)&&(city.heroes.find(h=>h.id===id)?.keywords.includes(k)||k.startsWith(id.toUpperCase()+'_')||(id==='reha'&&k in reha.limits)||(id==='abra'&&['IDEAL','FLIGHT'].includes(k))));
   function extras(container:HTMLElement,tab:string,u:any,live:boolean){
     const id=u.id==='boss'?bossKey(u.name):u.id;
@@ -473,7 +488,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
       const info=reportKeywords.get(k),val=live?game.kw(u,k):undefined;
       const external=live?game.units().filter(a=>a!==u&&a.hp>0&&a.keywords[k]?.sourceId===u.id).map(a=>a.name+' '+a.keywords[k].potency):[];
       return `<details class="sheet"><summary><img src="${imageFor(k)}" alt="">${esc(info.name)} · ${live?'현재 '+val+' / ':''}최대 ${maxFor(k)}${external.length?' · '+esc(external.join(', ')):''}</summary><img class="key-art" src="${imageFor(k)}" alt=""><div class="effect-copy key-detail">${keywordBody(k,val,true)}</div>${flavorMarkup(info.flavor)}</details>`;
-    }).join('')||'<p>등록된 고유 키워드가 없습니다.</p>';return true;
+    }).join('')+(id==='marian'?dreamList():'')||'<p>등록된 고유 키워드가 없습니다.</p>';return true;
   }
   const chains=[
     ['skadi-close','skadi-long','skadi-pierce'],['skadi-ready','skadi-return'],['veronica-pass','veronica-recall']
@@ -493,7 +508,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     const flags={'abra-princess':!!abra.mitigation(game,u),'abra-sky':!!(game.kw(u,'HASTE')&&game.kw(u,'FLIGHT')),'abra-struggle':!!s.strong,'skadi-support':!!game.kw(u,'SKADI_STANCE'),'reaper-memory':game.kw(u,'REAPER_SOUL')>=5&&a||game.summons.some(x=>x.side==='ALLY'&&['archer','soldier'].includes(x.summon.id)),'reaper-warmth':!u.warmthUsed||game.kw(u,'REAPER_DELUSION'),'noctua-blind':(window as any).Noctua.blind(u)};
     const used={'reaper-warmth':u.warmthUsed,'abra-wings':s.used};
     const left={'whitney-follow-up':(window as any).Whitney.remaining(game,u),'skadi-symmetry':u.symmetryTurn===game.turn?0:1,'noctua-iai':u.iaiTurn===game.turn?0:1,'montre-detective':u.wins?.turn===game.turn&&u.wins.solved?0:1};
-    const on=u.hp>0&&!game.passiveSealed(u,c)&&(flags[c.id]??true);
+    const on=u.hp>0&&!u.gone&&!game.passiveSealed(u,c)&&(flags[c.id]??true);
     return `<span class="activation ${on?'on':''}">${on?'활성':'비활성'}${c.id in used?' · 전투당 1회 '+(used[c.id]?'사용 완료':'미사용'):''}${c.id in left?' · 턴 잔여 '+left[c.id]+'회':''}</span>`;
   }
 
@@ -521,10 +536,14 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     const height=viewport?.height??document.documentElement.clientHeight;
     const gap=8;
     const size=Math.max(0,Math.min(240,width-gap*2,height-gap*2));
+    // The dream being dreamt stands at the end of a long text and should be visible at once.
+    const tall=Math.max(size,Math.min(450,height-gap*2)),dream=keywordAnchor.dataset.token==='MARIAN_LAND';
+    const boxHeight=dream?tall:size;
     const x=Math.max(left+gap,Math.min(bounds.left,left+width-size-gap));
     const below=bounds.bottom+gap;
-    const y=Math.max(top+gap,Math.min(below+size<=top+height-gap?below:bounds.top-size-gap,top+height-size-gap));
+    const y=Math.max(top+gap,Math.min(below+boxHeight<=top+height-gap?below:bounds.top-boxHeight-gap,top+height-boxHeight-gap));
     keywordPopover.style.setProperty('--keyword-size',`${size}px`);
+    keywordPopover.style.setProperty('--keyword-height',`${boxHeight}px`);
     keywordPopover.style.left=`${x}px`;
     keywordPopover.style.top=`${y}px`;
   }
@@ -550,7 +569,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
         (id.startsWith('c:')?baseCardStats(obj)+(obj.hitCount?' · '+obj.hitCount+'타':'')+'\n':'')+(obj.description??'');
     }else{
       const heading=(reserved?'다음 턴 시작 시 '+reserved+' 얻음'+' · ':value?(counted?'위력 '+value+' · 횟수 '+counted:'현재 '+value)+' · ':'')+'최대 '+maxFor(id);
-      def.innerHTML=esc(heading+(src?' · 부여자 '+(game?.getUnit(src)?.name??'—'):''))+'\n'+keywordBody(id,Number(value));
+      def.innerHTML=esc(heading+(src?' · 부여자 '+(game?.getUnit(src)?.name??'—'):''))+'\n'+keywordBody(id,Number(value),false,game?.getUnit(anchor.dataset.host)??inspectedUnit);
     }
     const flavor=(obj??info).flavor;
     $('reportKeywordFlavor').textContent=flavor??'';
@@ -894,7 +913,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     $('codexDetail').querySelectorAll<HTMLElement>('[data-collection-tab]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.collectionTab===tab)));
     section.scrollTop=0;
     if(tab==='passives')section.innerHTML=passiveDescriptions(boss.passives,true);
-    else if(tab==='keywords')section.innerHTML=keywordEntries(uniqueKeywords(bossKey(boss.name)))||'<p>등록된 고유 키워드가 없습니다.</p>';
+    else if(tab==='keywords')section.innerHTML=keywordEntries(uniqueKeywords(bossKey(boss.name)))+(bossKey(boss.name)==='marian'?dreamList():'')||'<p>등록된 고유 키워드가 없습니다.</p>';
     else if(!archiveExtras(section,tab,{id:'boss',name:boss.name}))section.innerHTML=boss.moves.map(card=>
       `<div class="passive-entry boss-card"><strong>${esc(card.name)}</strong><small>${baseCardStats(card,true)}</small>${effectDescription(card.description,'효과 없음',true,card)}${flavorMarkup(card.flavor)}</div>`).join('');
   }
@@ -1194,6 +1213,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     game=new RaidBattle(Math.random,{partyIds:[...ids],maxPartySize:limit,encounter});
     cancelShow();
     handledResult=false;
+    fading.clear();
     selectedSlotId=game.allies[0]?.slots[0]?.id||null;
     showScreen('battle');
   }
@@ -1346,6 +1366,10 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
         if(current!==idleSpritePath(unit))sprite.innerHTML=spriteMarkup(unit)
       }
       sprite.classList.toggle('playback-fallen',snapshot.hp<=0);
+      if(article?.classList.contains('asleep')&&!isAsleep(snapshot)){
+        article.classList.remove('asleep');
+        article.querySelector('.sleep-fx')?.remove();
+      }
       const vitals=article?.querySelector('.battle-unit-vitals');
       const container=snapshot.id==='boss'?$('bossVitals'):article
       const widths=Array.from(container?.querySelectorAll<HTMLElement>('.unit-health-fill')??[],el=>el.style.width)
@@ -1371,7 +1395,8 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     if(reha.active(game))$('battleArena').querySelectorAll<HTMLElement>('[data-unit]').forEach(el=>origins.set(el.dataset.unit,el.getBoundingClientRect()))
     if(game.status==='REVIEW'&&!game.pendingDiscards.length)game.nextTurn();
     const selected=selectedSlot();
-    selectedSlotId=selected?.id??game.allies.find((unit:Combatant)=>unit.side==='ALLY'&&unit.slots.length)?.slots[0]?.id??null;
+    const ready=game.allies.filter((unit:Combatant)=>unit.side==='ALLY'&&unit.slots.length);
+    selectedSlotId=selected?.id??(ready.find((unit:Combatant)=>!isAsleep(unit))??ready[0])?.slots[0]?.id??null;
     renderBattle();
   }
   function playbackLayer():HTMLElement {
@@ -1478,6 +1503,20 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     }).join(''):'<p class="muted">현재 손패가 없습니다.</p>';
     hand.scrollLeft=handLeft;
   }
+  // Departed girls keep their place, without a sprite, so the others do not shift.
+  const fading=new Map<string,number>();
+  const party=()=>game.partyIds.map((id:string)=>game.allies.find((u:Combatant)=>u.id===id)??game.departed.find((u:Combatant)=>u.id===id));
+  const sleepFx='<span class="sleep-fx" aria-hidden="true"><i></i><i></i><i></i><b>Z</b><b>z</b><b>z</b></span>';
+  const fadeFx='<span class="eternal-fx" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
+  const isAsleep=(u:{hp:number;keywords:Record<string,KeywordInstance>})=>u.hp>0&&!!u.keywords.MARIAN_SLEEP;
+  function departedMarkup(u:Combatant,index:number,depth:number):string {
+    if(!fading.has(u.id))fading.set(u.id,performance.now());
+    return `<article class="battle-hero departed" style="order:${index};--unit-depth:${depth};--unit-scale:${[.9,.95,1][depth]};--elapsed:${Math.round(fading.get(u.id)!-performance.now())}ms">
+      <div class="hero-slots"></div>
+      <button type="button" class="hero-body unit-sprite" data-unit="${esc(u.id)}" aria-haspopup="dialog" aria-label="${esc(u.name)} 전투 정보, 영구 이탈">${spriteMarkup(u)}${fadeFx}<span class="departed-label">영원한 꿈</span></button>
+      ${battleVitals(u)}
+    </article>`;
+  }
   function renderBattle(){
     if($('battleArena').classList.contains('showtime'))cancelShow()
     if(!game)return;
@@ -1529,15 +1568,16 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
       }).join('')
       return '<article class="battle-hero enthralled" style="order:'+u.formationIndex+'"><div class="hero-slots">'+slots+'</div><button class="hero-body unit-sprite" data-unit="'+u.id+'" aria-label="'+esc(u.name)+' 전투 정보">'+spriteMarkup(u)+'</button>'+battleVitals(u)+'</article>'
     }).join('')
-    $('heroes').innerHTML=game.allies.map((u:Combatant,index:number)=>{
+    $('heroes').innerHTML=party().map((u:Combatant,index:number)=>{
       if(u.side==='ENEMY')return '';
-      const depth=[2,0,1][index%3];
-      return `<article class="battle-hero ${selected?.ownerId===u.id?'selected':''} ${u.hp<=0?'fallen':''}" style="order:${index};--unit-depth:${depth};--unit-scale:${[.9,.95,1][depth]}">
+      const depth=[2,0,1][index%3],sleeping=isAsleep(u);
+      if(u.gone)return departedMarkup(u,index,depth);
+      return `<article class="battle-hero ${selected?.ownerId===u.id?'selected':''} ${u.hp<=0?'fallen':''} ${sleeping?'asleep':''}" style="order:${index};--unit-depth:${depth};--unit-scale:${[.9,.95,1][depth]}">
       <div class="hero-slots">${sortSlotsBySpeed(planning?u.slots:[]).map((s:any,i:number)=>{
         const c=game.cardForSlot(s),intent=game.allIntents().find((it:any)=>it.id===s.targetIntentId);
-        return `<div class="ally-action-wrap"><span class="hex-speed ally-hex">${s.speed}</span><button type="button" class="slot ${selectedSlotId===s.id?'selected':''} ${c?'equipped':'empty'}" data-slot="${esc(s.id)}" draggable="${planning&&!!c}" ${!planning?'disabled':''} aria-label="${esc(u.name)} 슬롯 ${i+1}, 속도 ${s.speed}${c?`, ${esc(c.name)}, ${cardTypeLabel(c,game.cardHitCount(u,c))}, 위력 ${game.previewPower(u,c,intent?game.intentOwner(intent):game.getUnit(s.targetId??"boss"),intent)}`:', 카드 미장착'}${intent?', 합 연결됨':''}" title="${c?'적 슬롯에 드래그해 합 교체 또는 일방 공격':'클릭하여 손패 표시'}"><span class="action-art">${c?slotIllustration(c):'<span class="action-art-empty" aria-hidden="true">＋</span>'}</span></button></div>`;
+        return `<div class="ally-action-wrap"><span class="hex-speed ally-hex">${s.speed}</span><button type="button" class="slot ${selectedSlotId===s.id?'selected':''} ${c?'equipped':'empty'}" data-slot="${esc(s.id)}" draggable="${planning&&!!c}" ${!planning?'disabled':''} aria-label="${esc(u.name)} 슬롯 ${i+1}, 속도 ${s.speed}${sleeping?', 수면으로 사용 불가':''}${c?`, ${esc(c.name)}, ${cardTypeLabel(c,game.cardHitCount(u,c))}, 위력 ${game.previewPower(u,c,intent?game.intentOwner(intent):game.getUnit(s.targetId??"boss"),intent)}`:', 카드 미장착'}${intent?', 합 연결됨':''}" title="${sleeping?'수면 상태에서는 사용할 수 없습니다.':c?'적 슬롯에 드래그해 합 교체 또는 일방 공격':'클릭하여 손패 표시'}"><span class="action-art">${c?slotIllustration(c):'<span class="action-art-empty" aria-hidden="true">＋</span>'}</span></button></div>`;
       }).join('')}</div>
-      <button type="button" class="hero-body unit-sprite" data-unit="${esc(u.id)}" aria-haspopup="dialog" aria-label="${esc(u.name)} 전투 정보">${spriteMarkup(u)}</button>
+      <button type="button" class="hero-body unit-sprite" data-unit="${esc(u.id)}" aria-haspopup="dialog" aria-label="${esc(u.name)} 전투 정보">${spriteMarkup(u)}${sleeping?sleepFx:''}</button>
       ${battleVitals(u)}
     </article>`;
     }).join('');
@@ -1611,7 +1651,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     }
     const sprite=target.closest<HTMLButtonElement>('.unit-sprite[data-unit]');
     if(sprite){
-      const unit=game.getUnit(sprite.dataset.unit);
+      const unit=game.departed.find((u:Combatant)=>u.id===sprite.dataset.unit)??game.getUnit(sprite.dataset.unit);
       const snapshot=playbackFrame?.units.find(item=>item.id===unit?.id);
       if(unit)showUnitDetail(snapshot?{...unit,...snapshot}:unit,sprite);
       return;

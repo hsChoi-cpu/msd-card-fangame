@@ -23,11 +23,12 @@ declare const require: (path:string)=>any;
   const next=root.Raid690??require('./skadi-reaper.js');
   const noctua=root.Noctua??require('./noctua.js');
   const montre=root.Montre??require('./montre.js');
+  const marian=root.Marian??require('./marian.js');
   const FrontLines=root.FrontLines??require('./summons.js');
-  const protectedKeyword=(id:KeywordId)=>id in reha.limits||id in city.limits||Object.hasOwnProperty.call(next.limits,id)||xenia.protectedKeyword(id)||whitney.protectedKeyword(id)||expansion.protectedKeyword(id)||ts.protectedKeyword(id)||noctua.protectedKeyword(id)||montre.protectedKeyword(id);
+  const protectedKeyword=(id:KeywordId)=>id in reha.limits||id in city.limits||Object.hasOwnProperty.call(next.limits,id)||xenia.protectedKeyword(id)||whitney.protectedKeyword(id)||expansion.protectedKeyword(id)||ts.protectedKeyword(id)||noctua.protectedKeyword(id)||montre.protectedKeyword(id)||marian.protectedKeyword(id);
   const playables=root.PlayableHeroes??require('./heroes.js');
   const HEROES:PlayableHero[]=playables.heroes;
-  const PLAYER_KEYWORDS={...playables.plants.keywords,...xenia.keywords,...whitney.keywords,...expansion.keywords,...ts.keywords,...next.keywords,...abra.keywords,...reha.keywords,...city.keywords,...noctua.keywords,...montre.keywords};
+  const PLAYER_KEYWORDS={...playables.plants.keywords,...xenia.keywords,...whitney.keywords,...expansion.keywords,...ts.keywords,...next.keywords,...abra.keywords,...reha.keywords,...city.keywords,...noctua.keywords,...montre.keywords,...marian.keywords};
   for(const [id,info] of Object.entries(PLAYER_KEYWORDS))K[id]=(info as {name:string}).name;
   const heroRules=new Map(HEROES.map(hero=>[hero.id,hero.rules]));
   const PASSIVES:Record<string,CardDefinition|CardDefinition[]>=Object.fromEntries(
@@ -69,7 +70,7 @@ declare const require: (path:string)=>any;
   const KEYWORD_LOG_MAX:Record<string,number>={
     YVONNE_SEED:5,XENIA_LUCK:1000,XENIA_DEPLETION:2,WHITNEY_ARM:5,WHITNEY_LEG:5,
     VERONICA_GOLDEN:1,VERONICA_HONOR:1,VERONICA_CRACK:1,VERONICA_WARD:1,
-    UNION_ATTACHMENT:5,UNION_OBSESSION:1,UNION_MENTAL:10,UNION_OBSERVATION:5,EDEN_CHAIN:1,INCAPACITATED:1,LOCKDOWN:1,TAUNT:1,TS_GEAR:5,TS_AMMO:6,...next.limits,...reha.limits,...city.limits,...noctua.limits,...montre.limits,IDEAL:10,FLIGHT:1
+    UNION_ATTACHMENT:5,UNION_OBSESSION:1,UNION_MENTAL:10,UNION_OBSERVATION:5,EDEN_CHAIN:1,INCAPACITATED:1,LOCKDOWN:1,TAUNT:1,TS_GEAR:5,TS_AMMO:6,...next.limits,...reha.limits,...city.limits,...noctua.limits,...montre.limits,...marian.limits,IDEAL:10,FLIGHT:1
   };
   const NO_DECAY=new Set(['IDEAL','BLEED','RUPTURE','BREATH']);
   const keywordKey=(id:KeywordId,sourceId?:string)=>id==='MARK'?`MARK:${sourceId??'unknown'}`:id;
@@ -82,11 +83,13 @@ declare const require: (path:string)=>any;
     private front:FrontLineController;
     deferred:(()=>void)[]=[];
     girlDied=false;
+    /** Units that left this battle for good without dying. They keep their health but are no longer part of it. */
+    departed:Combatant[]=[];
     get summons():Combatant[]{return this.front.roster.filter(u=>u.hp>0);}
     units():Combatant[]{return [...this.allies,this.boss,...this.front.roster];}
     friends(u:Combatant){return this.units().filter(t=>t.hp>0&&t.side===u.side);}
     opponents(u:Combatant){return this.units().filter(t=>t.hp>0&&t.side!==u.side);}
-    attackTargets(u:Combatant){return this.opponents(u).filter(v=>!next.sniping(this,v));}
+    attackTargets(u:Combatant){return this.opponents(u).filter(v=>!next.sniping(this,v)&&!(u===this.boss&&marian.asleep(v)));}
     friendlySlots():AlliedActionSlot[]{return this.units().filter(u=>u.hp>0&&u.side==='ALLY').flatMap(u=>u.slots);}
     allIntents():BossIntent[]{return this.friends(this.boss).flatMap(u=>u.intents??[]);}
     canSummon(owner:Combatant,def:SummonDefinition):boolean{return this.front.can(owner,def);}
@@ -230,7 +233,7 @@ declare const require: (path:string)=>any;
     randint(min,max) { return Math.floor(this.rng()*(max-min+1))+min; }
     shuffle(arr) { for(let i=arr.length-1;i>0;i--){let j=this.randint(0,i);[arr[i],arr[j]]=[arr[j],arr[i]];} return arr; }
     reset() {
-      this.front=new FrontLines(this);this.deferred=[];this.girlDied=false;
+      this.front=new FrontLines(this);this.deferred=[];this.girlDied=false;this.departed=[];
       this.turn=0;this.serial=0;this.log=[];this.events=[];this.status='PLANNING';this.phase=1;this.effectDepth=0;this.effectBudget=0;this.uidCounter=0;this.pendingDiscards=[];
       this.counterPlan=[];
       this.keywordLog.clear();this.logContext=undefined;this.finishedLog=false;
@@ -260,6 +263,7 @@ declare const require: (path:string)=>any;
       this.note('전투 시작! 각 캐릭터의 고정 덱으로 보스에 대응하세요.');
       for(const unit of this.allies){for(const c of [...unit.deck])this.runEffects(c,'ON_BATTLE_START',unit,unit,{silent:true});this.passive(unit,'ON_BATTLE_START');ts.initialize(this,unit);}
       this.passive(this.boss,'ON_BATTLE_START');
+      marian.init(this);
       this.startTurn();
     }
     keywordLabel(id:string,sourceId?:string):string {
@@ -320,7 +324,7 @@ declare const require: (path:string)=>any;
     private noteOutcome(reason:string):void {
       if(this.finishedLog)return;
       this.finishedLog=true;
-      this.note(`전투 종료 · ${this.status==='WON'?'승리':'패배'} · ${reason} · ${this.turn}턴 · 생존 아군 ${this.allies.filter(u=>u.hp>0).length}/${this.allies.length}`);
+      this.note(`전투 종료 · ${this.status==='WON'?'승리':'패배'} · ${reason} · ${this.turn}턴 · 생존 아군 ${this.allies.filter(u=>u.hp>0).length}/${this.partyIds.length}${this.departed.length?` · 영구 이탈 ${this.departed.filter(u=>!u.summon).length}`:''}`);
       this.noteVitals('최종 상태');
     }
     fullLog():string {
@@ -357,7 +361,7 @@ declare const require: (path:string)=>any;
         units:this.units().filter(u=>!u.summon||u.hp>0||u.deathTurn===this.turn).map(unit=>({
           id:unit.id,hp:unit.hp,mana:unit.mana,maxHp:unit.maxHp,
           ...(unit.id==='quixote'?{horseHp:unit.horseHp,returnTurn:unit.returnTurn}:{}),
-          side:unit.side,wake:unit.wake,...(unit.canvas?{canvas:[...unit.canvas]}:{}),
+          side:unit.side,wake:unit.wake,...(unit.dream?{dream:unit.dream}:{}),...(unit.canvas?{canvas:[...unit.canvas]}:{}),
           keywords:this.displayKeywords(unit),pending:this.displayPending(unit),
           counter:this.counterWaiting(unit)?{remaining:1}:null
         }))
@@ -379,7 +383,24 @@ declare const require: (path:string)=>any;
       this.recordPlayback(type,{ownerId:owner.id,targetId:target?.id,card,strike});
     }
 
-    getUnit(id){return id==='boss'?this.boss:this.allies.find(u=>u.id===id)??this.front.roster.find(u=>u.id===id);}
+    getUnit(id){
+      const unit=id==='boss'?this.boss:this.allies.find(u=>u.id===id)??this.front.roster.find(u=>u.id===id);
+      if(unit||!this.departed.length)return unit;
+      // Names and old sources still resolve, but to rules a departed unit is as absent as a fallen one.
+      const gone=this.departed.find(u=>u.id===id);
+      return gone&&Object.assign(Object.create(gone),{hp:0});
+    }
+    // Leaves without dying: no death effect of any kind runs.
+    depart(unit:Combatant):void {
+      const summons=this.front.leave(unit);
+      expansion.release(this,unit);
+      this.allies=this.allies.filter(u=>u!==unit);
+      for(const u of [unit,...summons]){u.gone=true;u.slots=[];u.intents=[];u.pending=[];u.counter=null;u.evadeSource=null;u.guardReactions=[];}
+      this.pendingDiscards=this.pendingDiscards.filter(request=>request.ownerId!==unit.id);
+      this.departed.push(unit,...summons);
+      if(summons.length)this.note(`${unit.name}: 소환물 동반 이탈 · ${summons.map(u=>u.name).join(', ')}`);
+      this.emit('DEPARTED',{targetId:unit.id});
+    }
     keywordActive(unit:Combatant,id:string):boolean {
       return id in city.limits?!expansion.sealed(this.getUnit(unit.keywords[id]?.sourceId??unit.id)):expansion.keywordActive(this,unit,id);
     }
@@ -437,7 +458,7 @@ declare const require: (path:string)=>any;
       unit.deathTurn=this.turn;
       expansion.onDeath(this,unit);
       next.death(this,unit);city.death(this,unit);montre.death(unit);
-      this.front.died(unit);reha.death(this,unit);
+      this.front.died(unit);reha.death(this,unit);marian.death(unit);
     }
     bossResource(unit:Combatant,id:KeywordId):BossResource|undefined {
       return unit===this.boss&&Object.prototype.hasOwnProperty.call(this.encounter.resources??{},id)
@@ -518,7 +539,11 @@ declare const require: (path:string)=>any;
           if(old)expansion.endIncapacity(this,unit);
           return;
         }
-        if(old)return;
+        if(old){
+          // A second cause outlives the sleep that already stopped this unit.
+          if(unit.sleep?.own){unit.sleep.own=false;this.incapacityExpiry.set(unit,this.turn+Math.max(1,count??1)-1);}
+          return;
+        }
         unit.keywords[id]={potency:1,count:null,sourceId};
         this.incapacityExpiry.set(unit,this.turn+Math.max(1,count??1)-1);
         delete unit.keywords.EVADE;unit.evadeSource=null;unit.counter=null;unit.guardReactions=[];
@@ -664,6 +689,7 @@ declare const require: (path:string)=>any;
     validTarget(owner:Combatant,c:CardDefinition,target:Combatant){
       if(!target||target.hp<=0)return false;
       if(reha.active(this)&&((c.specialTarget==='ENEMY'&&owner.side===target.side)||(c.specialTarget==='ALLY'&&owner.side!==target.side)))return false;
+      if(c.id===marian.wakeCard.id)return target!==owner&&target.side===owner.side&&!target.summon;
       if(city.key(c)==='herb')return target.side!==owner.side;
       if(city.key(c)==='kiss')return target.side===owner.side;
       if(c.otherAlly)return target!==owner&&target.side===owner.side;
@@ -763,6 +789,7 @@ declare const require: (path:string)=>any;
       this.noteVitals('턴 시작');
       for(const u of this.units())if(u.hp>0)this.activatePending(u);
       if(reha.start(this)){this.status='LOST';this.noteOutcome('커튼콜');return;}
+      if(marian.start(this)){this.status='LOST';this.noteOutcome('깊은 잠');return;}
       for(const run of this.deferred.splice(0))run();
       this.auditEffect(undefined,'턴 시작 고유 효과',()=>expansion.onStart(this));
       if(this.turn>1)for(const unit of this.allies)if(unit.hp>0&&!unit.recoverAtEnd){
@@ -800,7 +827,7 @@ declare const require: (path:string)=>any;
       const targetSlots:AlliedActionSlot[]=(forcedTarget?[forcedTarget]:validTargets).flatMap(unit=>unit.slots);
       const speeds=abra.active(this)?Array.from({length:bossSlots},()=>this.speedFor(this.boss)):null;
       const planned=speeds?abra.plan(this,speeds):this.encounter.planMoves?.(this,bossSlots);
-      this.boss.intents=Array.from({length:bossSlots},(_,i)=>{
+      this.boss.intents=Array.from({length:marian.active(this)?planned.length:bossSlots},(_,i)=>{
         const move=planned?.[i]??this.encounter.pickMove?.(this,i)??this.encounter.moves[this.randint(0,this.encounter.moves.length-1)];
         const m=copy(move);
         const attack=isAttack(m.type);
@@ -847,12 +874,14 @@ declare const require: (path:string)=>any;
       const previousTotal=[...previous.values()].reduce((sum,count)=>sum+count,0);
       if(this.allocatedSlotTurn===this.turn)return previousTotal;
 
-      const counts=actionSlotCounts(this.allies.length,this.turn,MAX_ACTION_SLOTS,living.length);
+      // Like the fallen, the departed still count toward the party's total slots.
+      const members=this.allies.length+this.departed.filter(u=>!u.summon).length;
+      const counts=actionSlotCounts(members,this.turn,MAX_ACTION_SLOTS,living.length);
       const total=counts.reduce((sum,count)=>sum+count,0);
       // Reassigning the previous turn's slots after a casualty is independent of growth.
       const membershipChanged=previous.size!==living.length||living.some(unit=>!previous.has(unit.id));
       const withoutGrowth=membershipChanged
-        ?actionSlotCounts(this.allies.length,this.turn,previousTotal,living.length):null;
+        ?actionSlotCounts(members,this.turn,previousTotal,living.length):null;
       let remainingGrowth=this.turn>1?Math.max(0,total-previousTotal):0;
       const allocated=new Map(living.map((unit,index)=>[unit.id,counts[index]]));
       this.allocatedSlotTurn=this.turn;
@@ -884,7 +913,7 @@ declare const require: (path:string)=>any;
         if(frozen)rules?.onSealedTurn?.(unit);
         const beforeGenerated=unit.hand.length;
         if(unit.id==='skadi')this.replenishHand(unit);
-        city.hand(this,unit);
+        city.hand(this,unit);marian.hand(this,unit);
         const handCardCreated=!frozen&&rules?.onTurnHand?.(this,unit);
         if(unit.id!=='skadi'&&unit.hand.length>beforeGenerated)this.note(`${unit.name}: 생성 카드 ${unit.hand.length-beforeGenerated}장 획득`);
         if(unit.id!=='skadi')this.replenishHand(unit);
@@ -1087,7 +1116,7 @@ declare const require: (path:string)=>any;
         attack:attack?raw('ATTACK_UP')-raw('ATTACK_DOWN'):0,
         defense:defense?raw('DEFENSE_UP')-raw('DEFENSE_DOWN'):0,
         power:raw('POWER_UP')-raw('POWER_DOWN'),
-        conditional:reha.power(this,c,target)+city.power(this,unit,c,target)+noctua.power(this,unit,c,target)+montre.power(this,unit,c,target)+(unit===this.boss?abra.power(this,c,target):0)+expansion.cardPower(this,unit,c,target,intent)+(this.clashPower.get(c)??0),
+        conditional:reha.power(this,c,target)+city.power(this,unit,c,target)+noctua.power(this,unit,c,target)+montre.power(this,unit,c,target)+(unit===this.boss?abra.power(this,c,target)+marian.power(this,c,target):0)+expansion.cardPower(this,unit,c,target,intent)+(this.clashPower.get(c)??0),
         unique:(bonus?.power??0)+(attack?(bonus?.attack??0):0)+(defense&&this.xeniaDepletion(unit)?-4:0)
           +known('POWER_UP','POWER_DOWN')+(attack?known('ATTACK_UP','ATTACK_DOWN'):defense?known('DEFENSE_UP','DEFENSE_DOWN'):0)
           +(heroRules.get(unit.id)?.cardPower?.(this,unit,c)??0)+(expansion.sealed(unit)?0:xenia.evadeBonus(this,unit,c)),
@@ -1183,6 +1212,7 @@ declare const require: (path:string)=>any;
         hpDamage=hpBefore-target.hp;
         this.note(`${source.name} → ${target.name}: [${label}] 피해량 ${damage} · 보호막 -${blocked} · 체력 -${hpDamage} (${hpBefore} → ${hpBefore-hpDamage}) · 초과 피해 ${overkill}`);
       });
+      if(hpDamage>0)marian.hurt(this,target,label);
       return {blocked,hpDamage,overkill};
     }
     dealEffectDamage(source,target,amount,fx: any={}) {
@@ -1332,6 +1362,7 @@ declare const require: (path:string)=>any;
         else{
           city.effect(this,owner,c,trigger,target,extra);
           expansion.onHeroEffect(this,owner,c,trigger,target,extra);
+          marian.heroEffect(this,owner,c,trigger,target);
           if(!(expansion.sealed(owner)&&(c.randomCast||c.id==='zeta-breath')))
             heroRules.get(owner.id)?.onEffect?.(this,owner,c,trigger,target,extra);
         }
@@ -1788,7 +1819,7 @@ declare const require: (path:string)=>any;
         if(a>b){
           this.note('합 승리! '+boss.name+'의 공격 취소');
           this.runEffects(c,'ON_CLASH_WIN',hero,boss,allyContext);
-          this.passive(hero,'ON_CLASH_WIN',boss);montre.won(this,hero,boss);
+          this.passive(hero,'ON_CLASH_WIN',boss);montre.won(this,hero,boss);marian.won(this,hero,boss);
           this.runEffects(intent.card,'ON_CLASH_LOSE',boss,hero);
           attackUse.powerBonus=(attackUse.powerBonus??0)+expansion.cardPower(this,hero,c,boss,intent)-expansion.cardPower(this,hero,c,boss);
           this.dealAttack(hero,boss,c,{clashed:true,attackUse});
@@ -1997,6 +2028,7 @@ declare const require: (path:string)=>any;
       }
       const tsHero=this.getUnit('ts');
       if(tsHero)this.auditEffect(tsHero,'기어 · 턴 종료',()=>ts.endTurn(this,tsHero));
+      marian.end(this);
       for(const unit of this.units())this.auditEffect(unit,'턴 종료 · 자연 감소 및 소멸',()=>{
         for(const id of Object.keys(unit.keywords)){
           if(protectedKeyword(id)||id===plants.seedId||plants.isFlower(id)||this.bossResource(unit,id)||NO_DECAY.has(id)||['CORROSION','REGEN','PARALYSIS'].includes(id))continue;

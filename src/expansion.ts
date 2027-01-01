@@ -268,6 +268,15 @@
     }
   }
 
+  // A unit left the battle alive. Shared keywords stop referring to it, without any death effect.
+  function release(b:HeroBattleContext,u:Combatant){
+    const knight=b.getUnit('veronica');
+    if(raw(u,golden)&&u!==knight&&knight?.hp>0)transfer(b,knight,knight);
+    if(u===knight)for(const ally of b.units()){if(ally!==u)delete ally.keywords[golden];delete ally.keywords[ward];}
+    delete u.keywords[ward];
+    if(u.id==='union')for(const v of b.opponents(u)){delete v.keywords[attach];delete v.keywords[obsess];}
+  }
+
   function splitDamage(b:HeroBattleContext,source:Combatant,target:Combatant,damage:number):number{
     const v=b.getUnit('veronica');
     if(v?.hp>0&&target!==v&&source.side!==v.side&&target.side===v.side&&target.hp*2<target.maxHp&&damage>0){
@@ -588,7 +597,7 @@
   };
   const entry:RaidBossEntry={name:'에덴',portrait:encounter.portrait,encounters:{OMEN:encounter}};
   const incapacityUntil=(u:Combatant)=>u.id==='union'?luna(u).stunUntil:undefined;
-  const api={veronica,union,entry,keywords,incapacityUntil,lockedIncapacity:(u:Combatant)=>incapacityUntil(u)!==undefined,protectedKeyword,keywordActive,passiveSealed,sealed,incapacitated,endIncapacity,
+  const api={release,veronica,union,entry,keywords,incapacityUntil,lockedIncapacity:(u:Combatant)=>incapacityUntil(u)!==undefined,protectedKeyword,keywordActive,passiveSealed,sealed,incapacitated,endIncapacity,
     onDeath,onStart,onEnd,interceptsWard,cardCost,cardPower,damageFactors,bonuses,splitDamage,canUse,paid,holdUsed,
     marked,onHeroEffect,onGuardHit,onMiss,onHit,chainTarget:(b:HeroBattleContext)=>holder(b,chain),resistsBurn:(b:HeroBattleContext,u:Combatant)=>isEden(b)&&u===b.boss,
     retreat:(b:HeroBattleContext)=>isEden(b)&&b.turn>=30};

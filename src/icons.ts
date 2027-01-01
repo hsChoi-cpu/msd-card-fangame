@@ -1,4 +1,5 @@
 export const icons:Record<string,string>={
+  "MARIAN_CLOUD":"marian_cloud.png", "MARIAN_SLEEP":"marian_sleep.png", "MARIAN_EROSION":"marian_erosion.png", "MARIAN_ETERNAL":"marian_eternal.png", "MARIAN_LAND":"marian_land.png",
   "HYPNOSIS":"hypnosis.png", "HYPNOTIZED":"hypnotized.png", "STAGE":"marked_stage_protagonist.png",
   "CANVAS": "canvas.png",
   "PAINT_YELLOW": "paint_yellow.png",

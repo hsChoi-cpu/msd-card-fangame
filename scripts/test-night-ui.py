@@ -33,7 +33,7 @@ with sync_playwright() as p:
  for _ in range(3):
   seen.add(page.inner_text('#homeHeroName'));page.click('#homeSwap')
  assert seen=={'제타','이본느','제니아'},seen
- assert page.inner_text('#homeNext')=='다음 상대 · 아바돈' and page.inner_text('#homeProgress').strip()=='OMEN 0 / 4 클리어'
+ assert page.inner_text('#homeNext')=='다음 상대 · 아바돈' and page.inner_text('#homeProgress').strip()=='OMEN 0 / 5 클리어'
  assert not page.is_visible('.masthead')
  page.click('#openFormation')
  assert angle(page)=='-48deg' and page.locator('.raid-node.locked').count()==11
@@ -105,7 +105,7 @@ with sync_playwright() as p:
 
  problems=[]
  for size in ((1440,900),(1280,720),(1366,768),(1920,1080),(1024,768),(2560,1080)):
-  page=open_page({'developerUnlock':True,'extraClears':['%d:OMEN'%i for i in range(4)]},size,device_scale_factor=2 if size[0]==1440 else 1);page.wait_for_function(ready)
+  page=open_page({'developerUnlock':True,'extraClears':['%d:OMEN'%i for i in range(5)]},size,device_scale_factor=2 if size[0]==1440 else 1);page.wait_for_function(ready)
   tag='%dx%d'%size
   for _ in range(12):
    page.wait_for_function(ready)
@@ -114,7 +114,7 @@ with sync_playwright() as p:
   page.wait_for_function(ready)
   shot(page,'n-home-'+tag)
   page.click('#openFormation')
-  for boss in range(4):
+  for boss in range(5):
    page.click(f'[data-raid-boss="{boss}"]');page.wait_for_function(ready)
    problems+=[(tag,'raid%d'%boss,x) for x in clear(page,['.raid-ring','.raid-panel','#raidScreen .night-top','#chooseRaid'],[['.raid-ring','.raid-panel'],['#raidScreen .night-top','[data-raid-boss="10"]'],['.raid-panel h3','#raidDifficulties']])]
    if size[0] in(1440,1024):shot(page,f'n-raid{boss}-'+tag)

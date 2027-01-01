@@ -6,6 +6,7 @@ interface FrontLineController {
   prepare():void; plan():void; end():void;
   intercept(intent:BossIntent):void;
   died(unit:Combatant):void;
+  leave(owner:Combatant):Combatant[];
 }
 // Each side owns a separate front line. Only living or reserved units consume capacity.
 (function(root:any){
@@ -46,6 +47,13 @@ interface FrontLineController {
     counts(){
       const count=(side:Side)=>this.roster.filter(u=>u.side===side&&u.hp>0).length;
       return `아군 ${count('ALLY')}/4 · 적군 ${count('ENEMY')}/4`;
+    }
+    // The owner left the battle: bookings are dropped and summons go along without dying.
+    leave(owner:Combatant){
+      this.pending=this.pending.filter(p=>p.owner!==owner);
+      const gone=this.roster.filter(u=>u.summonerId===owner.id&&u.hp>0);
+      this.roster=this.roster.filter(u=>u.summonerId!==owner.id);
+      return gone;
     }
     died(u:Combatant){
       this.pending=this.pending.filter(({owner,def})=>{

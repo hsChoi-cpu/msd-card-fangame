@@ -15,7 +15,7 @@ with sync_playwright() as p:
  assert levels()==['OMEN','CALAMITY'],levels()
  assert page.get_attribute('[data-codex-difficulty="OMEN"]','aria-pressed')=='true'
  names=page.locator('button.poster strong').all_inner_texts()
- assert names==['아바돈','에덴','아브락사스','량아 레하'] and page.locator('.poster.blank').count()==8,names
+ assert names==['아바돈','에덴','아브락사스','량아 레하','메리앤'] and page.locator('.poster.blank').count()==7,names
  bosses=page.evaluate('''()=>RaidCampaign.bosses.map(b=>b&&{name:b.name,hp:b.encounters.OMEN.maxHp,speed:b.encounters.OMEN.speed.join('~'),
    moves:b.encounters.OMEN.moves.map(m=>m.name),passives:b.encounters.OMEN.passives.map(m=>m.name)}).filter(Boolean)''')
  for i,b in enumerate(bosses):

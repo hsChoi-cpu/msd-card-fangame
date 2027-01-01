@@ -24,5 +24,6 @@ export const bundledIdleSprites: Readonly<Record<string, string>> = {
   ts: 'assets/characters/idle/ts-idle.webp',
   'raid-2': 'assets/characters/idle/eden-idle.webp',
   'training-dummy': 'assets/characters/idle/training-dummy.svg',
+  'raid-5': 'assets/characters/idle/marian-idle.webp',
   'raid-1': 'assets/characters/idle/abaddon-idle.webp',
 };

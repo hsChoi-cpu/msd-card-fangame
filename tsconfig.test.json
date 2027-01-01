@@ -21,6 +21,6 @@
     "src/expansion.ts",
     "src/ts-character.ts",
     "src/raid.ts",
-    "src/abaddon.ts","src/abraxas.ts","src/reha.ts"
+    "src/abaddon.ts","src/abraxas.ts","src/reha.ts","src/marian.ts"
   ]
 }

@@ -18,6 +18,7 @@ for(const boss of bosses)for(const e of Object.values(boss?.encounters??{})){
  for(const [id,k] of Object.entries(e.resources??{}))keyword(id,k)
 }
 A.ok(scent)
+const {wakeCard,dreams}=require('../.test-dist/marian.js');[wakeCard,...dreams].forEach(card)
 for(const s of [...Object.values(E.SPIRITS),city.horse,city.bird,scent])[...s.cards,...s.passives].forEach(card)
 const label=new RegExp(Object.keys(names).sort((a,b)=>b.length-a.length).map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g')
 // '회피' also names a card type and a trigger; '독립' only contains '독'.

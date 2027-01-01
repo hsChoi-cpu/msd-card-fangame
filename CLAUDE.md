@@ -34,9 +34,9 @@ npm run build
 | 캐릭터 | src/heroes.ts, src/xenia.ts, src/whitney.ts, src/expansion.ts, src/ts-character.ts |
 | 스카디·리퍼 및 소환물 | src/v690-data.ts, src/skadi-reaper.ts, src/summons.ts |
 | 키호테·파벨·우시아 | src/v610-data.ts에 정의, src/city.ts에 기승·암기·작품 등 동작 |
-| 녹투아 | src/noctua.ts에 정의와 동작. 편성될 5번째 보스는 미구현이라 훈련에서만 사용 |
-| 몽트르 | src/montre.ts에 정의와 시간 정지 규칙(예약·취소·순서·해제·최면 자동 행동), src/time-stop-ui.ts에 전용 화면과 연출. 예약 데이터는 u.clock, 해제 뒤 그 턴에 남는 효과는 u.angle·u.voided·u.riposte·u.kinds에 두고 실제 손패는 바꾸지 않는다. 편성될 보스 미구현이라 훈련에서만 사용 |
-| 보스 | src/abaddon.ts, src/expansion.ts(에덴), src/abraxas.ts, src/reha.ts. 등록은 src/raid.ts |
+| 녹투아 | src/noctua.ts에 정의와 동작. 메리앤 OMEN 고정 편성 |
+| 몽트르 | src/montre.ts에 정의와 시간 정지 규칙(예약·취소·순서·해제·최면 자동 행동), src/time-stop-ui.ts에 전용 화면과 연출. 예약 데이터는 u.clock, 해제 뒤 그 턴에 남는 효과는 u.angle·u.voided·u.riposte·u.kinds에 두고 실제 손패는 바꾸지 않는다. 메리앤 OMEN 고정 편성 |
+| 보스 | src/abaddon.ts, src/expansion.ts(에덴), src/abraxas.ts, src/reha.ts, src/marian.ts. 등록은 src/raid.ts |
 | 전투 화면 | src/ui.ts, src/battle-playback.ts, styles.css, index.html. 화면 재생과 실제 전투 계산을 분리 |
 | 툴팁·이미지 | src/keywords.ts, src/references.ts, src/icons.ts, src/idle-sprites.ts, public/assets/ |
 | 테스트 | package.json의 test 목록, tests.cjs, scripts/test-*.cjs, scripts/test-*-ui.py, tsconfig.test.json |
@@ -60,11 +60,14 @@ npm run build
 | 2 | 에덴 | 휘트니, 베로니카, 유니온 |
 | 3 | 아브락사스 | 티에스, 리퍼, 스카디 |
 | 4 | 량아 레하 | 키호테, 파벨, 우시아 |
+| 5 | 메리앤 | 녹투아, 몽트르 (2명) |
 
 - 캐릭터는 처음에 모두 미해금이며, 각 보스의 OMEN을 클리어하면 위 표의 고정 편성 캐릭터가 해금된다. 키호테, 파벨, 우시아도 량아 레하 OMEN 클리어로 해금된다.
-- CALAMITY는 전용 능력치가 정해질 때까지 OMEN 전투를 그대로 쓰는 임시 구현이며 자유 편성(3명)이다. CALAMITY를 클리어하면 다음 보스의 OMEN이 열린다. 전용 능력치를 넣을 때는 해당 보스의 encounters에 CALAMITY를 등록하면 임시 복사를 대신한다.
+- CALAMITY는 전용 능력치가 정해질 때까지 OMEN 전투를 그대로 쓰는 임시 구현이며 자유 편성(1~4번 보스 3명, 메리앤 4명)이다. CALAMITY를 클리어하면 다음 보스의 OMEN이 열린다. 전용 능력치를 넣을 때는 해당 보스의 encounters에 CALAMITY를 등록하면 임시 복사를 대신한다.
 - 설정의 모든 보스 및 난이도 해금 버튼은 보스와 난이도만 열고 클리어나 캐릭터 보유를 기록하지 않는다.
 - 최면으로 진영이 변할 수 있다. b.allies의 구성과 현재 아군은 다를 수 있다. 시전자 기준 friends, opponents, attackTargets와 슬롯·의도 조회 함수를 확인한다. 원래 편성, 현재 진영, 소환자, 생존 여부를 구분한다. 최면 10 고정 후 다음 턴 진입, 2턴 유지, 누적 체력 피해 15% 해제, 소환물 동행, 커튼콜을 회귀 검증한다.
+- 메리앤의 수면은 키워드 MARIAN_SLEEP과 행동 불능을 함께 쓴다. u.sleep.own이 참일 때만 수면 해제와 함께 행동 불능을 없애고, 다른 원인의 행동 불능은 남긴다. 꿈은 u.dream에 개체별로 기록한다. 꿈구름의 체력 피해 감소는 모든 체력 피해가 지나가는 applyDamage에서 처리하므로 체력을 비용으로 지불하는 경로에는 걸지 않는다.
+- 영원한 꿈에 의한 영구 이탈은 사망이 아니다. RaidBattle.depart가 b.allies와 소환물 목록에서 빼서 b.departed로 옮기며 체력은 그대로 남고 사망 훅은 호출하지 않는다. getUnit으로 이탈자를 찾으면 이름 확인용으로 체력 0인 사본이 돌아온다. 실제 상태는 b.departed에서 읽는다.
 - 보호막은 기존 키워드와 파란 체력바를 함께 유지한다. 기승 상태만 로시난테의 체력을 흰색으로 분리하고 독립 소환 시 빨간색으로 표시한다. 소환물 수 증가로 개체를 축소하지 않는다.
 - 진행 저장 키는 인계 당시 magical-girls-city:raid-progress:v1이다. 실제 사용자 저장을 초기화하지 않는다. 해금·초기화 검증은 격리한 브라우저 프로필에서 진행한다.
 
