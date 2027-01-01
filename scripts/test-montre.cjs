@@ -223,4 +223,25 @@ test('마비: 합의 승패와 관계없이 사용한 카드마다 1 소모',()=
  const y=make();enemy(y,{card:{power:5}});equip(y,C.arrest,'i0');y.g.resolveLinked(y.u.slots[0],y.b.intents[0]);
  eq([clashes(y)[0][2],kw(y.b,'PARALYSIS')[0]],['WIN',1]);
 });
+test('집중과 사고 분산: 적도 합에서 카드를 쓰면 승패와 관계없이 소멸',()=>{
+ const card=(power,type='ATTACK')=>({id:'t'+type+power,name:'모의',type,power,manaCost:0,effects:[]});
+ const clash=(mine,theirs,status,type='ATTACK')=>{
+  const x=make();enemy(x,{card:{power:theirs}});equip(x,card(mine,type),'i0');
+  for(const [k,v] of Object.entries(status))x.b.keywords[k]={potency:v,count:null};
+  x.g.resolveLinked(x.u.slots[0],x.b.intents[0]);
+  const e=x.g.events.find(e=>e.type==='CLASH');
+  return [e?.bossPower,e?.result,kw(x.b,'FOCUS')[0],kw(x.b,'DISTRACTION')[0]];
+ };
+ eq(clash(15,14,{DISTRACTION:2}),[12,'WIN',0,0]);
+ eq(clash(15,20,{DISTRACTION:2}),[18,'LOSE',0,0]);
+ eq(clash(15,17,{DISTRACTION:2}),[15,'DRAW',0,0]);
+ eq(clash(15,10,{FOCUS:3}),[13,'WIN',0,0]);
+ eq(clash(15,14,{FOCUS:3}),[17,'LOSE',0,0]);
+ eq(clash(30,14,{FOCUS:3,DISTRACTION:1},'GUARD'),[undefined,undefined,0,0]);
+ // Only the first of two clashes in a turn is affected.
+ const x=make();enemy(x,{speed:5,card:{power:16}},{speed:1,card:{power:16}});x.b.keywords.DISTRACTION={potency:2,count:null};
+ x.u.slots.push({...x.u.slots[0],id:'extra',cardUid:null});
+ equip(x,card(15),'i0',0);equip(x,card(15),'i1',x.u.slots.length-1);x.g.resolveTurn();
+ eq(x.g.events.filter(e=>e.type==='CLASH').map(e=>[e.bossPower,e.result]),[[14,'WIN'],[16,'LOSE']]);
+});
 console.log('몽트르 '+n+'개 통과');
