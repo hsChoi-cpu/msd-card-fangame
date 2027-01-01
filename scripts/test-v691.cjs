@@ -11,7 +11,7 @@ function test(name,run){try{run();count++}catch(error){console.error(name);throw
 test('편성과 해금',()=>{
  const g=make();eq(g.allies.map(u=>u.id),['ts','reaper','skadi']);eq(g.boss.hp,624);
  assert.throws(()=>new RaidBattle(()=>.5,{partyIds:['ts'],encounter}));
- eq(Object.keys(raid.bosses[2].encounters),['OMEN']);
+ eq(Object.keys(raid.bosses[2].encounters),['OMEN','CALAMITY']);
  const p=raid.readProgress({regularClears:4});ok(raid.isUnlocked(p,2,'OMEN'));
  for(const id of encounter.fixedParty){ok(!raid.isHeroUnlocked(p,id));ok(raid.isHeroUnlocked(raid.recordClear(p,2,'OMEN'),id));}
 });

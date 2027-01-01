@@ -25,7 +25,7 @@ function clash(game, card, power, originalCost=0, costModifier=0) {
 }
 
 assert.equal(bosses[0],entry);
-assert.deepEqual(Object.keys(entry.encounters),['OMEN']);
+assert.deepEqual(Object.keys(entry.encounters),['OMEN','CALAMITY']);
 assert.deepEqual(encounter.moves.map(move=>move.id),names);
 assert.deepEqual(encounter.moves.map(move=>move.power),[8,9,6,11,18]);
 assert.equal(encounter.passives.length,3);

@@ -25,7 +25,7 @@ test('덱, 변환 형태, 에덴 난이도 및 고정 편성',()=>{
     for(const c of [...h.deck,...h.generatedCards,...h.passives]){assert.deepEqual(validateCard(c),[]);assert.ok(c.description,c.name);}
   }
   assert.equal(eden.maxHp,768);
-  assert.equal(bosses[1].encounters.CALAMITY,undefined);
+  assert.equal(bosses[1].encounters.CALAMITY.fixedParty,undefined);
   for(const c of [...eden.moves,...eden.passives]){assert.deepEqual(validateCard(c),[]);assert.ok(c.description);}
   assert.throws(()=>party(['union'],eden),/고정 편성/);
   assert.deepEqual(main().allies.map(u=>u.id),['whitney','veronica','union']);

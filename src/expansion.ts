@@ -244,8 +244,10 @@
     if(old<6&&next>=6){b.apply(u,'DISTRACTION',{potency:1});state.distractionTurn=b.turn;}
     if(next===10){state.stunUntil=b.turn+1;b.note(`${u.name}: 멘탈 붕괴 최대치 10 고정 · ${state.stunUntil}턴 종료까지 행동 불능`);b.apply(u,inactive,{potency:1});}
   }
+  // Every difficulty of Eden shares this move list.
+  const isEden=(b:HeroBattleContext)=>b.encounter.moves===encounter.moves;
   function onDeath(b:HeroBattleContext,u:Combatant){
-    if(b.encounter===encounter){
+    if(isEden(b)){
       const state=eden(b.boss);
       state.mourn=true;
       if(sealed(u)){b.setBossResource(work,b.kw(b.boss,work)+1);clearChain(b,'표식 보유자 사망');}
@@ -318,7 +320,7 @@
     }
   }
   function onStart(b:HeroBattleContext){
-    if(b.encounter===encounter)beginEdenTurn(b);
+    if(isEden(b))beginEdenTurn(b);
     const v=b.getUnit('veronica');
     if(v?.hp>0){
       const current=holder(b,golden);
@@ -380,7 +382,7 @@
         u.hand.push(pending);
       }
     }
-    if(b.encounter===encounter){
+    if(isEden(b)){
       const state=eden(b.boss);
       if(state.tried&&!state.succeeded)b.auditEffect(b.boss,'붉은 사슬 부여 실패',()=>b.setBossResource(breach,b.kw(b.boss,breach)+1));
       if(b.kw(b.boss,shake)>=10)clearChain(b,'흔들림 최대치 10');
@@ -588,8 +590,8 @@
   const incapacityUntil=(u:Combatant)=>u.id==='union'?luna(u).stunUntil:undefined;
   const api={veronica,union,entry,keywords,incapacityUntil,lockedIncapacity:(u:Combatant)=>incapacityUntil(u)!==undefined,protectedKeyword,keywordActive,passiveSealed,sealed,incapacitated,endIncapacity,
     onDeath,onStart,onEnd,interceptsWard,cardCost,cardPower,damageFactors,bonuses,splitDamage,canUse,paid,holdUsed,
-    marked,onHeroEffect,onGuardHit,onMiss,onHit,chainTarget:(b:HeroBattleContext)=>holder(b,chain),resistsBurn:(b:HeroBattleContext,u:Combatant)=>b.encounter===encounter&&u===b.boss,
-    retreat:(b:HeroBattleContext)=>b.encounter===encounter&&b.turn>=30};
+    marked,onHeroEffect,onGuardHit,onMiss,onHit,chainTarget:(b:HeroBattleContext)=>holder(b,chain),resistsBurn:(b:HeroBattleContext,u:Combatant)=>isEden(b)&&u===b.boss,
+    retreat:(b:HeroBattleContext)=>isEden(b)&&b.turn>=30};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.RaidExpansion=api;
 })(typeof window!=='undefined'?window:globalThis);

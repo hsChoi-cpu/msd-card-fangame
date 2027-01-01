@@ -74,7 +74,21 @@ with sync_playwright() as p:
  page.click('#backToParty');assert party(page)==['리퍼','티에스','스카디'];page.click('#formationToRaid');assert page.is_visible('#raidScreen')
  page.close()
 
- # Free formation: no encounter offers it yet, so the fixed party is removed here only.
+ # CALAMITY: opens after the OMEN, takes a free party of owned heroes, and its clear opens the next boss.
+ page=open_page({'regularClears':1,'announcedClears':1})
+ page.click('#openFormation');page.click('[data-raid-boss="0"]')
+ assert page.get_attribute('[data-difficulty="CALAMITY"]','aria-pressed')=='true' and '도전 가능' in page.inner_text('[data-difficulty="CALAMITY"]')
+ page.click('#chooseRaid');assert party(page)==['제타','이본느','제니아'] and page.locator('.party-face').count()==3
+ page.wait_for_function(ready);shot(page,'n-calamity')
+ page.click('[data-party="yvonne"]');assert party(page)==['제타','제니아']
+ page.click('#applyParty');assert page.evaluate('[g.partyIds.join(),g.boss.name,g.boss.maxHp]')==['zeta,xenia','아바돈',559]
+ page.evaluate("()=>{g.boss.hp=1}");page.click('#autoAssign');page.click('#execute')
+ page.wait_for_selector('#returnToRaid:not(.hidden)',timeout=30000)
+ assert page.evaluate(f"JSON.parse(localStorage.getItem('{KEY}')).regularClears")==2
+ page.click('#returnToRaid');page.click('[data-raid-boss="1"]');assert page.is_enabled('#chooseRaid')
+ page.close()
+
+ # Free formation with every owned hero on a boss whose fixed party is removed here only.
  page=open_page({'developerUnlock':True,'extraClears':['0:OMEN','2:OMEN']})
  page.evaluate("RaidCampaign.bosses[1].encounters.OMEN.fixedParty=undefined")
  page.click('#openFormation');page.click('[data-raid-boss="2"]');page.click('[data-difficulty="OMEN"]');page.click('#chooseRaid');page.click('#formationToRaid')

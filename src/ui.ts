@@ -880,7 +880,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     const tabs=[['passives','패시브'],['deck','사용 카드'],['keywords','키워드'],...(related[bossKey(entry.name)]?[['summons','소환물']]:[])] as [string,string][];
     if(!tabs.some(([id])=>id===codexTab))codexTab='passives';
     $('codexDetail').innerHTML=`<div class="codex-photo" data-boss="${codexBoss}"><span class="poster-art${met(codexBoss)?'':' masked'}">${bossArt(codexBoss)}</span><b>No. ${String(codexBoss+1).padStart(2,'0')}</b>${stamp(codexBoss)}</div>
-      <header><h3 id="codexBossName">${esc(boss?.name??entry.name)}</h3>${line?`<p>${esc(line)}</p>`:''}${boss?`<div class="codex-facts"><span>체력 <b>${boss.maxHp}</b></span><span>속도 <b>${boss.speed.join('~')}</b></span><span>출전 인원 <b>${campaign.partyLimit(codexBoss,codexDifficulty)}</b></span>${party?`<span class="wide">고정 편성 <b>${esc(party)}</b></span>`:''}</div>`:''}</header>
+      <header><h3 id="codexBossName">${esc(boss?.name??entry.name)}</h3>${line?`<p>${esc(line)}</p>`:''}${boss?`<div class="codex-facts"><span>체력 <b>${boss.maxHp}</b></span><span>속도 <b>${boss.speed.join('~')}</b></span><span>출전 인원 <b>${campaign.partyLimit(codexBoss,codexDifficulty)}</b></span><span class="wide">${party?`고정 편성 <b>${esc(party)}</b>`:'편성 <b>자유 편성</b>'}</span></div>`:''}</header>
       <div class="codex-text">${boss?`${archiveTabs(tabs,codexTab,'codexDetailTab')}<div id="codexDetailTab" class="archive-body" tabindex="-1"></div>`:`<p class="codex-pending"><b>${codexDifficulty}</b>아직 준비 중인 난이도입니다.</p>`}</div>`;
     renderCodexTab(codexTab);
   }
@@ -1814,7 +1814,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     const previousFixed=fixedParty();
     const nextFixed=raidBosses[bossIndex].encounters[difficulty].fixedParty;
     if(nextFixed)partyIds=[...nextFixed];
-    else if(previousFixed)partyIds=originalHeroes.filter(hero=>isOwned(hero.id)).slice(0,campaign.partyLimit(bossIndex,difficulty)).map(hero=>hero.id);
+    else if(previousFixed||!partyIds.some(canDeploy))partyIds=originalHeroes.filter(hero=>canDeploy(hero.id)).slice(0,campaign.partyLimit(bossIndex,difficulty)).map(hero=>hero.id);
     raidRoute={index:bossIndex,difficulty};
     showScreen('formation');
   });

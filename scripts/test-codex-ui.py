@@ -43,7 +43,7 @@ with sync_playwright() as p:
    c('#codexDetail [data-collection-tab="passives"]');page.locator('#codexDetailTab [data-report-keyword^="s:"]').first.click()
    assert page.inner_text('#reportKeywordName')=='잔향' and dark('#reportKeywordIcon img')
  c('[data-codex-difficulty="CALAMITY"]')
- assert page.locator('#codexDetailTab').count()==0 and '준비 중' in page.inner_text('#codexDetail')
+ assert '자유 편성' in page.inner_text('.codex-facts') and page.locator('.codex-stamp').count()==0
  c('#codexBack');c('#openCollection');c('[data-detail="zeta"]')
  assert '마력탄' in page.inner_text('#collectionDetailTab')
  # Clear state is shown, and the hidden difficulty appears only after it unlocks.
@@ -52,6 +52,8 @@ with sync_playwright() as p:
   assert ('OBLIVION' in levels())==shown,(save,levels())
   first,second=(page.locator(f'[data-codex-boss="{i}"]') for i in (0,1))
   assert first.locator('.codex-stamp').count()==1 and first.locator('.masked').count()==0
+  if shown:
+   c('[data-codex-difficulty="OBLIVION"]');assert page.locator('#codexDetailTab').count()==0 and '준비 중' in page.inner_text('#codexDetail');c('[data-codex-difficulty="OMEN"]')
   if save!='{regularClears:1}':
    c('[data-codex-boss="2"]');c('#codexDetail [data-collection-tab="summons"]');assert not dark('#codexDetailTab .summon-art .night-art');c('[data-codex-boss="0"]')
   else:

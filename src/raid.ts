@@ -21,6 +21,11 @@ interface RaidProgress {
   const bosses: (RaidBossEntry | null)[] = [
     root.AbaddonRaid ?? null, (root.RaidExpansion??(typeof module!=='undefined'?require('./expansion.js'):null))?.entry??null, (root.Abraxas??(typeof module!=='undefined'?require('./abraxas.js'):null))?.entry??null, (root.Reha??(typeof module!=='undefined'?require('./reha.js'):null))?.entry??null, null, null, null, null, null, null, null, null
   ];
+  // Temporary: until CALAMITY has its own numbers it reuses the OMEN encounter, with a free party.
+  for(const boss of bosses)if(boss?.encounters.OMEN&&!boss.encounters.CALAMITY){
+    const {fixedParty:_,...shared}=boss.encounters.OMEN;
+    boss.encounters.CALAMITY=shared;
+  }
   // Raid selection and progression share the same zero-based boss position.
   const partyLimits: readonly Readonly<Record<RaidDifficulty,number>>[] = [
     {OMEN:3,CALAMITY:3,OBLIVION:6}, // 1. Abaddon
