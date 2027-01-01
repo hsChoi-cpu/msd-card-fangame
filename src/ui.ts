@@ -300,7 +300,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
   }
   function idleSpritePath(unit:Combatant):string {
     if(unit.id==='quixote'&&unit.keywords?.ROSINANTE)return bundledIdleSprites['quixote-mounted'];
-    const key=unit.summon?.id??(unit.id==='boss' ? (!trainingHeroId&&raidRoute ? `raid-${raidRoute.index+1}` : '') : unit.id);
+    const key=unit.summon?.id??(unit.id==='boss' ? (trainingHeroId ? 'training-dummy' : raidRoute ? `raid-${raidRoute.index+1}` : '') : unit.id);
     return unitImage(bundledIdleSprites[key]);
   }
   function spriteMarkup(unit:Combatant):string {
@@ -1502,6 +1502,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     $('returnToRaid').classList.toggle('hidden',!!trainingHeroId||(game.status!=='WON'&&game.status!=='LOST'));
     $('chooseTrainingCard').classList.toggle('hidden',!trainingHeroId||game.status!=='PLANNING');
     $('chooseTrainingCard').disabled=!!game.pendingDiscards?.length;
+    $('battleArena').classList.toggle('training-room',!!trainingHeroId||raidRoute?.difficulty==='OMEN');
     $('enemyHeading').textContent=trainingHeroId?'훈련 표적':'RAID BOSS';
     const planning=game.status==='PLANNING';
     const selected=selectedSlot();

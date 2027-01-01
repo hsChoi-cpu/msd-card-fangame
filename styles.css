@@ -721,6 +721,19 @@ body.battle-active .battle-arena { background: #1b2838; }
   content: '';
   background: linear-gradient(180deg, #acc9d91a, transparent 27%, transparent 72%, #14213264);
 }
+/* White training hall: every OMEN and the training mode. Other difficulties keep the city. */
+.training-room .battle-scenery > div { display: none; }
+.training-room .battle-scenery { background: url('./src/scenery/training-room.svg') center / 100% 100% no-repeat; }
+.training-room .battle-scenery::after { background: linear-gradient(#fff0 70%, #5d708a26); }
+body.battle-active .battle-arena.training-room { background: #dbe3ea; border-color: #aebccb; }
+body.battle-active .training-room .arena-heading { color: #33475e; opacity: 1; }
+body.battle-active .training-room .arena-center { color: #f4f9ff; text-shadow: 0 1px 3px #1c2c42, 0 0 2px #1c2c42; }
+.training-room .battle-unit-vitals .muted { color: #33475e; }
+body.battle-active .training-room #phaseBadge { color: #7a4b12; border-color: #9a6a2a; background: #fff9; }
+body.battle-active .training-room:not(.has-front) .body-target { color: #40566e; border-color: #6d8299; }
+.training-room :is(.intent-connections, .clash-connections) { filter: drop-shadow(0 0 1.2px #1c2c42) drop-shadow(0 0 1px #1c2c42aa); }
+:where(.training-room) .unit-sprite-image { filter: drop-shadow(0 0 1px #24344acc); }
+@media (max-width: 760px) { .training-room .battle-scenery { background-size: max(100%, 760px) 100%; } }
 body.battle-active .battle-hero {
   margin-bottom: calc((2 - var(--unit-depth, 2)) * clamp(6px, 2dvh, 19px));
 }

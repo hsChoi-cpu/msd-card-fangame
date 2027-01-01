@@ -131,6 +131,12 @@ const example = {
 - 도감은 한 번도 클리어하지 않은 보스와 그 소환물의 그림만 실루엣으로 가립니다. 이름, 능력치, 패시브, 카드는 항상 볼 수 있습니다.
 - 브라우저 검증: `python scripts/test-night-ui.py`, `python scripts/test-archive-ui.py`
 
+## 전투 배경
+
+- OMEN 전투와 훈련 모드는 뒤쪽 벽에 특수 유리(안에서는 거울로 보임)가 있는 하얀 훈련장(`src/scenery/training-room.svg`), 그 밖의 난이도는 도심 배경을 사용합니다.
+- 훈련 상대는 훈련용 더미(`public/assets/characters/idle/training-dummy.svg`)로 표시합니다.
+- 브라우저 검증: `python scripts/test-training-room-ui.py`
+
 ## V6.4 — 보스 선택과 난이도 진행
 
 - 메인 화면의 전투 버튼에서 보스 선택 화면을 엽니다. 보스 위치는 1시 방향부터 시계 방향으로 배치되며, 12번째 위치는 12시 방향입니다.
