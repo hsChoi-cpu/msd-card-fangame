@@ -355,9 +355,14 @@ body.battle-active .card-effect-text { font-size: clamp(9px, .85vw, 12px); }
   place-items: center;
   border: 1px solid #948570;
   background: #e6dcc5;
+  position: relative;
   overflow: hidden;
   font-size: clamp(17px, 3.4vw, 53px);
 }
+.unit-report-portrait .night-art { position: absolute; left: 50%; top: 5%; height: 225%; translate: -50% 0; }
+.unit-report-portrait[data-portrait="whitney"] .night-art { translate: -61% 0; }
+/* Animals are wider than they are tall, so they are shown whole. */
+.unit-report-portrait:is([data-portrait="bird"],[data-portrait="rocinante"]) .night-art { top: 50%; width: 92%; height: auto; translate: -50% -50%; }
 .unit-report-identity h2 {
   margin: 0 20px 7px 0;
   padding: 0 0 4px;

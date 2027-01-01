@@ -683,8 +683,9 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     unitDialog.classList.toggle('summon-inspection',!!unit.summon);
     $('unitFocusSprite').innerHTML=spriteMarkup(unit);
     const portrait=unitImage(unit.portrait)||unitImage(unit.sprite)||idleSpritePath(unit);
+    $('unitReportPortrait').dataset.portrait=unit.summon?.id??unit.id;
     $('unitReportPortrait').innerHTML=portrait
-      ? `<img class="character-portrait-img" src="${esc(portrait)}" alt=""/>`
+      ? artMarkup(esc(portrait))
       : `<span>${esc(unit.symbol||'◈')}</span>`;
     $('unitReportName').textContent=unit.realName?`${unit.name} (${unit.realName})`:unit.name;
     const mana=unit.mana===undefined||unit.maxMana===undefined
