@@ -270,7 +270,7 @@ test('전용 진혼곡 다중 대상, 피해 경감 선택 무시, 합·드로�
   g.apply(r,'DAMAGE_DOWN',{potency:6});g.apply(a,'PROTECTION',{potency:8});g.apply(a,'SHIELD',{potency:7});
   g.boss.intents=[];const {frames}=g.capturePlayback(()=>g.resolveTurn());
   eq(a.hp,67);eq(immune.hp,10);eq(stats(g,c.id).length,2);
-  eq(g.kw(g.boss,'PARALYSIS'),4);eq(g.kw(g.boss,'DAMAGE_DOWN'),4);eq(g.boss.keywords.DAMAGE_DOWN.count,3);
+  ok(g.log.some(l=>l.text.includes('마비')));eq(g.kw(g.boss,'PARALYSIS'),0);eq(g.kw(g.boss,'DAMAGE_DOWN'),4);eq(g.boss.keywords.DAMAGE_DOWN.count,3);
   ok(g.boss.pending.some(k=>k.id==='LOCKDOWN'));
   eq(r.hp,0);eq(r.lastTurnUsed,0);ok(!r.discard.includes(c));eq(g.status,'LOST');
   const atHit=frames.find(f=>f.event.type==='HIT').units.find(u=>u.id===r.id);

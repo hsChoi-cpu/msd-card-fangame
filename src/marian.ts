@@ -4,7 +4,7 @@ const limits={[CLOUD]:10,[SLEEP]:1,[EROSION]:3,[ETERNAL]:1,[LAND]:1}
 const keywords={
   [CLOUD]:{name:'꿈구름',
     flavor:'"반짝이는 별빛을 머금은 안개."\n"어쩐지 눈꺼풀이 무거워지는 것 같다."',
-    tooltip:'-최댓값 10\n이 키워드의 수치에 따라 매 턴 시작 시 다음과 같은 효과를 얻음.\n-1~3:효과 없음\n-4~6:속박 1\n-7~9:속박 2, 사고 분산 1\n-10:수면 상태에 돌입함.\n수치가 최대치에 도달하였다면 다음 턴 시작 시 이 키워드를 전부 제거하고 수면을 얻음.\n수면을 보유하고 있다면 이 키워드를 얻을 수 없음.'},
+    tooltip:'-최댓값 10\n이 키워드의 수치에 따라 매 턴 시작 시 다음과 같은 효과를 얻음.\n-1~3:효과 없음\n-4~6:속박 1\n-7~9:속박 2, 사고 분산 1\n-10:수면 상태에 돌입함.\n수치가 최대치에 도달하였다면 더 이상 감소하지 않음.\n수치가 최대치에 도달하였다면 다음 턴 시작 시 이 키워드를 전부 제거하고 수면을 얻음.\n수면을 보유하고 있다면 이 키워드를 얻을 수 없음.'},
   [SLEEP]:{name:'수면',
     flavor:'"새근... 새근..."',
     tooltip:'-최댓값 1\n이 키워드를 얻었다면 즉시 행동 불능을 얻음.\n이 키워드를 보유하고 있는 동안 꿈구름을 얻을 수 없음.\n턴 종료 시 이 키워드와 이 키워드의 효과로 얻은 행동 불능이 제거됨.'},
@@ -22,7 +22,7 @@ const passive=(id:string,name:string,description:string,flavor?:string):CardDefi
 const card=(id:string,name:string,type:CardType,power:number,description:string,extra:Partial<CardDefinition>={}):CardDefinition=>
   ({id:'marian-'+id,name,type,power,effects:[],description,...extra})
 const passives=[
-  passive('cloud','꿈구름','전투 시작 시 모든 적에게 꿈구름 1 부여.\n매 턴 종료 시 모든 적에게 꿈구름 1 부여.\n자신의 공격 카드 적중 시 대상에게 꿈구름 1 추가 부여.\n꿈구름의 수치가 최대치에 도달하였다면 다음 턴 시작 시 해당 대상이 수면을 얻음.\n수면을 보유한 대상에게는 꿈구름을 부여하지 않음.',
+  passive('cloud','꿈구름','전투 시작 시 모든 적에게 꿈구름 1 부여.\n매 턴 종료 시 모든 적에게 꿈구름 1 부여.\n자신의 공격 카드 적중 시 대상에게 꿈구름 1 추가 부여.\n꿈구름의 수치가 최대치에 도달하였다면 더 이상 감소하지 않음.\n꿈구름의 수치가 최대치에 도달하였다면 다음 턴 시작 시 해당 대상이 수면을 얻음.\n수면을 보유한 대상에게는 꿈구름을 부여하지 않음.',
     '"몽실몽실~ 폭신폭신~"'),
   passive('play','꿈놀이','적이 수면 상태에 돌입하였다면 해당 대상에게 꿈나라를 부여함.\n꿈나라를 부여하였다면 다음 꿈 중 무작위로 하나를 선정함.\n-과자로 만든 집\n-구름 위의 소풍\n-다시 만난 사람\n-끝없는 추락\n-길 잃은 아이\n-침대 밑의 괴물\n해당 꿈의 효과는 수면 상태가 해제되었을 때 발동함.\n메리앤의 감소한 체력 비율만큼 악몽이 선정될 확률이 증가함.',
     '"오늘은 무슨 꿈을 꾸게 해줄까?"\n"맛있는 과자가 잔뜩 있는 꿈? 아니면..."\n"무서운 괴물이 쫓아오는 꿈!"'),
@@ -82,7 +82,10 @@ const nightmareChance=b=>Math.max(0,Math.min(1,1-b.boss.hp/b.boss.maxHp))
 /** Returns whether the value changed, so "per turn" triggers only count real gains. */
 function cloud(b,u:Combatant|undefined,n:number,label?:string):boolean {
   if(!u||u.hp<=0||!b.allies.includes(u)||asleep(u))return false
-  const old=val(u,CLOUD),now=Math.max(0,Math.min(limits[CLOUD],old+n))
+  const old=val(u,CLOUD)
+  // At the maximum the sleep can no longer be averted.
+  if(n<0&&old>=limits[CLOUD]){b.note(u.name+': 꿈구름 최대치 · 감소하지 않음'+(label?' ('+label+')':''));return false}
+  const now=Math.max(0,Math.min(limits[CLOUD],old+n))
   if(now===old)return false
   const run=()=>{if(now)put(u,CLOUD,now);else delete u.keywords[CLOUD]}
   if(label)b.auditEffect(b.boss,label,run);else run()
@@ -236,7 +239,7 @@ function onEffect(b,c:CardDefinition,tr:EffectTrigger,t:Combatant,x:any){
 /** The girls' own "정신 차려!". */
 function heroEffect(b,owner:Combatant,c:CardDefinition,tr:EffectTrigger,t:Combatant){
   if(c.id!==wakeCard.id||tr!=='ON_USE'||!t)return
-  b.note(owner.name+' → '+t.name+': 정신 차려! · '+(asleep(t)?'수면 해제':'꿈구름 '+val(t,CLOUD)+' → '+Math.max(0,val(t,CLOUD)-3)))
+  b.note(owner.name+' → '+t.name+': 정신 차려! · '+(asleep(t)?'수면 해제':val(t,CLOUD)>=limits[CLOUD]?'꿈구름 최대치 · 효과 없음':'꿈구름 '+val(t,CLOUD)+' → '+Math.max(0,val(t,CLOUD)-3)))
   if(asleep(t))wake(b,t,wakeCard.name)
   else cloud(b,t,-3)
 }

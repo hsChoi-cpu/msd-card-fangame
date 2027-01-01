@@ -39,9 +39,14 @@ test('꿈구름 단계별 효과와 최대치',()=>{
     set(u,before);set(v,0);pass(g);
     assert.deepEqual([val(u,CLOUD),val(u,'BIND'),val(u,'DISTRACTION')],[before+1,bind,scatter],String(before));
   }
-  // The maximum is not locked: only the value at the turn start counts.
-  set(u,10);set(v,0);calm(g);g.dealEffectDamage(g.boss,u,1,{exact:true});assert.equal(val(u,CLOUD),9);
+  // At 9 it can still be lowered. At the maximum nothing lowers it any more.
+  set(u,9);set(v,0);calm(g);g.dealEffectDamage(g.boss,u,1,{exact:true});assert.equal(val(u,CLOUD),8);
   M.cloud(g,u,5);assert.equal(val(u,CLOUD),10);
+  const hp=u.hp;g.dealEffectDamage(g.boss,u,1,{exact:true});assert.deepEqual([u.hp,val(u,CLOUD)],[hp-1,10]);
+  M.won(g,u,g.boss);assert.equal(val(u,CLOUD),10);
+  M.heroEffect(g,v,M.wakeCard,'ON_USE',u);assert.equal(val(u,CLOUD),10);
+  for(const c of [M.C.blanket,M.C.lullaby])OMEN.onEffect(g,c,'ON_CLASH_LOSE',u,{});
+  assert.equal(val(u,CLOUD),10);assert.ok(has(g,'꿈구름 최대치 · 감소하지 않음')&&has(g,'꿈구름 최대치 · 효과 없음'));
   pass(g);assert.ok(val(u,SLEEP)&&!val(u,CLOUD)&&val(u,'INCAPACITATED'));
 });
 test('체력 피해와 보호막',()=>{

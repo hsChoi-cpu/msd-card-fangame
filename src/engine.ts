@@ -2031,7 +2031,7 @@ declare const require: (path:string)=>any;
       marian.end(this);
       for(const unit of this.units())this.auditEffect(unit,'턴 종료 · 자연 감소 및 소멸',()=>{
         for(const id of Object.keys(unit.keywords)){
-          if(protectedKeyword(id)||id===plants.seedId||plants.isFlower(id)||this.bossResource(unit,id)||NO_DECAY.has(id)||['CORROSION','REGEN','PARALYSIS'].includes(id))continue;
+          if(protectedKeyword(id)||id===plants.seedId||plants.isFlower(id)||this.bossResource(unit,id)||NO_DECAY.has(id)||['CORROSION','REGEN'].includes(id))continue;
           if(id==='INCAPACITATED'){
             const expires=expansion.incapacityUntil(unit)??this.incapacityExpiry.get(unit)??this.turn;
             if(this.turn>=expires)expansion.endIncapacity(this,unit);

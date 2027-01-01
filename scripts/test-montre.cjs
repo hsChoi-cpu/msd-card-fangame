@@ -140,7 +140,7 @@ test('스톱워치 합 승리 턴 당 2회, 명탐정은 동일 대상 2승에 �
 });
 test('일반 카드 효과: 증거 수집, 긴급 체포, 현장 분석, 용의자 관찰',()=>{
  const x=make(),{g,u,b}=x;b.intents=[];equip(x,C.collect);g.resolveTurn();eq([sec(u),hits(x).length],[8,2]);
- const y=make();y.b.intents=[];y.b.keywords.BIND={potency:1,count:1};equip(y,C.arrest);y.g.resolveTurn();eq(hits(y)[0].power,18);eq([kw(y.b,'PARALYSIS')[0],due(y.b,'BIND'),due(y.b,'DAMAGE_DOWN')],[1,2,1]);
+ const y=make();y.b.intents=[];y.b.keywords.BIND={potency:1,count:1};equip(y,C.arrest);y.g.resolveTurn();eq(hits(y)[0].power,18);eq([kw(y.b,'PARALYSIS')?.[0]??0,due(y.b,'BIND'),due(y.b,'DAMAGE_DOWN')],[0,2,1]);
  const z=make();enemy(z,{},{});equip(z,C.scene);z.g.resolveTurn();eq([sec(z.u),z.u.hp,due(z.u,'HASTE')],[7,120,1]);
  const w=make(),c=w.g.createCard(w.u,C.watch);ok(!w.g.playSpecial('montre',c.uid,'montre').ok);ok(w.g.playSpecial('montre',c.uid,'boss').ok);eq([due(w.b,'VULNERABLE'),due(w.b,'BIND')],[1,1]);
 });

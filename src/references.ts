@@ -280,7 +280,7 @@ export const references:Record<string,[number,string,string][]>={
   "marian-cushion":[[20,"꿈구름","MARIAN_CLOUD"]],
   "marian-dodge":[[23,"꿈구름","MARIAN_CLOUD"],[64,"방어력 감소","DEFENSE_DOWN"]],
   "marian-wake":[[120,"꿈구름","MARIAN_CLOUD"],[145,"수면","MARIAN_SLEEP"],[161,"수면","MARIAN_SLEEP"],[166,"수면","MARIAN_SLEEP"],[177,"행동 불능","INCAPACITATED"]],
-  "marian-cloud":[[15,"꿈구름","MARIAN_CLOUD"],[41,"꿈구름","MARIAN_CLOUD"],[71,"꿈구름","MARIAN_CLOUD"],[84,"꿈구름","MARIAN_CLOUD"],[122,"수면","MARIAN_SLEEP"],[130,"수면","MARIAN_SLEEP"],[144,"꿈구름","MARIAN_CLOUD"]],
+  "marian-cloud":[[15,"꿈구름","MARIAN_CLOUD"],[41,"꿈구름","MARIAN_CLOUD"],[71,"꿈구름","MARIAN_CLOUD"],[84,"꿈구름","MARIAN_CLOUD"],[119,"꿈구름","MARIAN_CLOUD"],[157,"수면","MARIAN_SLEEP"],[165,"수면","MARIAN_SLEEP"],[179,"꿈구름","MARIAN_CLOUD"]],
   "marian-play":[[3,"수면","MARIAN_SLEEP"],[25,"꿈나라","MARIAN_LAND"],[35,"꿈나라","MARIAN_LAND"],[69,"과자로 만든 집","p:marian-dream-candy"],[79,"구름 위의 소풍","p:marian-dream-picnic"],[89,"다시 만난 사람","p:marian-dream-reunion"],[99,"끝없는 추락","p:marian-dream-fall"],[107,"길 잃은 아이","p:marian-dream-lost"],[116,"침대 밑의 괴물","p:marian-dream-monster"],[135,"수면","MARIAN_SLEEP"]],
   "marian-awake":[[23,"정신 차려!","c:marian-wake"],[37,"꿈구름","MARIAN_CLOUD"],[62,"꿈구름","MARIAN_CLOUD"],[74,"꿈구름","MARIAN_CLOUD"],[110,"꿈구름","MARIAN_CLOUD"]],
   "marian-hush":[[0,"수면","MARIAN_SLEEP"],[25,"수면","MARIAN_SLEEP"],[49,"보호","PROTECTION"],[55,"재생","REGEN"],[88,"수면","MARIAN_SLEEP"]],
@@ -291,7 +291,7 @@ export const references:Record<string,[number,string,string][]>={
   "marian-dream-fall":[[38,"신속","HASTE"]],
   "marian-dream-lost":[[10,"사고 분산","DISTRACTION"],[19,"취약","VULNERABLE"]],
   "marian-dream-monster":[[10,"마비","PARALYSIS"],[16,"공격력 증가","ATTACK_UP"]],
-  "MARIAN_CLOUD":[[62,"속박","BIND"],[72,"속박","BIND"],[78,"사고 분산","DISTRACTION"],[90,"수면","MARIAN_SLEEP"],[143,"수면","MARIAN_SLEEP"],[151,"수면","MARIAN_SLEEP"]],
+  "MARIAN_CLOUD":[[62,"속박","BIND"],[72,"속박","BIND"],[78,"사고 분산","DISTRACTION"],[90,"수면","MARIAN_SLEEP"],[173,"수면","MARIAN_SLEEP"],[181,"수면","MARIAN_SLEEP"]],
   "MARIAN_SLEEP":[[22,"행동 불능","INCAPACITATED"],[51,"꿈구름","MARIAN_CLOUD"],[93,"행동 불능","INCAPACITATED"]],
   "MARIAN_EROSION":[[33,"수면","MARIAN_SLEEP"],[73,"영원한 꿈","MARIAN_ETERNAL"]],
   "MARIAN_LAND":[[30,"수면","MARIAN_SLEEP"]]
