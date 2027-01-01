@@ -24,7 +24,7 @@ with sync_playwright() as p:
 
  # New save: nothing is owned, and every character says how to unlock it.
  page=open_page();page.click('#openCollection')
- assert page.inner_text('#unlockProgress')=='보유 0 / 14명' and page.locator('.hero-tile.locked').count()==14
+ assert page.inner_text('#unlockProgress')=='보유 0 / 15명' and page.locator('.hero-tile.locked').count()==15
  assert page.inner_text('.hero-train')=='아바돈 OMEN 클리어 시 해금' and page.locator('[data-train]').count()==0
  page.click('[data-detail="montre"]');assert page.inner_text('.hero-train')=='메리앤 OMEN 클리어 시 해금'
  page.close()
@@ -32,9 +32,9 @@ with sync_playwright() as p:
  # Filters, cards, tabs kept between characters, and training.
  page=open_page({'developerUnlock':True,'extraClears':['0:OMEN']});page.click('#openCollection')
  page.click('[data-owned="owned"]');assert page.locator('.hero-tile span:last-child').all_inner_texts()==['제타','이본느','제니아']
- page.click('[data-owned="locked"]');assert page.locator('.hero-tile').count()==11
+ page.click('[data-owned="locked"]');assert page.locator('.hero-tile').count()==12
  page.fill('#characterSearch','없는 이름');page.click('#clearFilters')
- assert page.locator('.hero-tile').count()==14 and page.input_value('#characterSearch')==''
+ assert page.locator('.hero-tile').count()==15 and page.input_value('#characterSearch')==''
  page.click('[data-detail="montre"]');assert page.locator('.hero-tile[aria-pressed=true]').count()==1
  page.click('[data-deck-card="montre-ending"]');text=page.inner_text('#collectionCard')
  assert '예견된 결말' in text and '위력 16' in text and '2장' in text and '공격력 감소' in text,text

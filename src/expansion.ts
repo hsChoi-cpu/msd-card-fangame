@@ -134,7 +134,7 @@
   const sealed=(u:Combatant|undefined)=>raw(u,chain)>0;
   const protectedKeyword=(id:string)=>Object.prototype.hasOwnProperty.call(keywordIds,id)&&id!==inactive;
   const sealedPassives=new Set(['skadi-vision','skadi-support','reaper-spirit','reaper-warmth','reaper-memory','zeta-random-cast','zeta-pause','yvonne-botanical','yvonne-contemplation','yvonne-gardening',
-    'xenia-luck','xenia-sacred-fire','xenia-blue-flame','whitney-augmentation','whitney-follow-up','veronica-shield','union-shooting','ts-acceleration','ts-peacemaker','ts-loathing','noctua-sense','noctua-ecstasy','noctua-iai','montre-stopwatch','montre-detective','montre-alibi']);
+    'xenia-luck','xenia-sacred-fire','xenia-blue-flame','whitney-augmentation','whitney-follow-up','veronica-shield','union-shooting','ts-acceleration','ts-peacemaker','ts-loathing','noctua-sense','noctua-ecstasy','noctua-iai','montre-stopwatch','montre-detective','montre-alibi','lapucelle-light','lapucelle-harmony','lapucelle-urgent','lapucelle-vow','lapucelle-hidden','lapucelle-saint']);
   const passiveSealed=(u:Combatant,c:CardDefinition)=>sealed(u)&&(sealedPassives.has(c.id)||/^(quixote|ousia|pavel)-passive-/.test(c.id));
   const put=(u:Combatant,id:string,potency:number,sourceId=u.id)=>{
     u.keywords[id]={potency,count:null,sourceId};

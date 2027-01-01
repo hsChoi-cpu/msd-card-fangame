@@ -10,6 +10,10 @@ interface PlaybackElements {
   /** Called around each action, outside its own effects. */
   begin?: (event:any)=>Promise<void>|void;
   finish?: (event:any)=>void;
+  /** La Pucelle's awakening, played before the frame that shows it. */
+  awaken?: (signal:AbortSignal)=>Promise<void>;
+  /** Splits the backdrop before the hit; the returned function breaks it along with the damage. */
+  sever?: (targetId:string,signal:AbortSignal)=>Promise<()=>Promise<void>>;
 }
 
 function pause(ms:number,signal:AbortSignal):Promise<void> {
@@ -43,6 +47,7 @@ export async function playBattleFrames(frames:BattlePlaybackFrame[],ui:PlaybackE
   let last:BattlePlaybackFrame|undefined;
   // Attacks released from stopped time strike from where they were set, so nobody steps forward.
   let ranged=false;
+  let shatter:(()=>Promise<void>)|undefined,breaking:Promise<void>|undefined;
   function put(node:HTMLElement,unitId:string,vertical:number) {
     if(place(node,unitId,vertical))ui.overlay.append(node);
   }
@@ -68,7 +73,7 @@ export async function playBattleFrames(frames:BattlePlaybackFrame[],ui:PlaybackE
     animate(ui.arena,[0,-1,.8,-.5,.25,0].map(n=>({translate:n*size+'px '+n*size*.45+'px'})),{duration:130+size*12});
   }
   const layers=()=>Array.from(ui.arena.children).filter((node):node is HTMLElement=>
-    node instanceof HTMLElement&&!node.contains(ui.overlay)&&!node.classList.contains('arena-skill-info'));
+    node instanceof HTMLElement&&!node.contains(ui.overlay)&&!node.classList.contains('arena-skill-info')&&!node.classList.contains('saint-fx'));
   function markActors() {
     for(const node of Array.from(ui.arena.querySelectorAll('.clash-actor,.clash-lane')))node.classList.remove('clash-actor','clash-lane');
     for(const id of focus?.ids??[]){
@@ -222,18 +227,34 @@ export async function playBattleFrames(frames:BattlePlaybackFrame[],ui:PlaybackE
     cards.clear();
     for(const node of Array.from(ui.overlay.children))if(!node.matches('.playback-number,.playback-burst'))node.remove();
   }
+  async function leaveFocus() {
+    if(!focus)return;
+    endFocus();
+    await pause(230,signal);
+    if(signal.aborted)return;
+    for(const [id,{node}] of cards)place(node,id,cardOffset());
+  }
   async function applyFrame(frame:BattlePlaybackFrame) {
     if(signal.aborted)return;
     const {event}=frame;
+    const severing=event.cardId==='lapucelle-sever';
+    if(event.type==='SAINT_AWAKENED'&&ui.awaken){
+      await leaveFocus();
+      await ui.awaken(signal);
+    }else if(severing&&event.type==='HIT_START'&&!breaking&&!shatter&&ui.sever){
+      await leaveFocus();
+      shatter=await ui.sever(event.targetId,signal);
+    }else if(severing&&shatter&&['HIT','HIT_NEGATED','ATTACK_EVADED'].includes(event.type)){
+      breaking=shatter();shatter=undefined;
+    }
+    if(signal.aborted)return;
     if(focus){
       // Leave the close-up before anything happens to a unit outside it.
       const involved=['HIT_START','HIT','ATTACK_POWER','ATTACK_EVADED','HIT_NEGATED','COUNTER_READY','ADDITIONAL_READY'].includes(event.type)
         ?[event.targetId,event.ownerId,event.attackerId]:event.type==='SUMMON_CREATED'||event.type==='AWAKEN'?['']:[];
       if(involved.some(id=>id!==undefined&&!focus!.ids.includes(id))){
-        endFocus();
-        await pause(230,signal);
+        await leaveFocus();
         if(signal.aborted)return;
-        for(const [id,{node}] of cards)place(node,id,cardOffset());
       }
     }
     const changes:{id:string;text:string;style:string}[]=[];
@@ -261,7 +282,7 @@ export async function playBattleFrames(frames:BattlePlaybackFrame[],ui:PlaybackE
     const struck=event.type==='HIT';
     const strong=struck&&(!!event.critical||losses.some(loss=>loss.id===event.targetId&&loss.amount>=loss.maxHp*.12));
     const visibleHit=!!losses.length||['HIT','HIT_NEGATED','ATTACK_EVADED','EVADE_FAIL','BURN_TRIGGERED'].includes(event.type);
-    if(event.type==='ATTACK_POWER' && event.strike){
+    if(event.type==='ATTACK_POWER' && event.strike && !shatter){
       const strike=document.createElement('span');
       strike.className='playback-strike';
       put(strike,event.targetId,sprites.get(event.targetId)?.getBoundingClientRect().height*.45||0);
@@ -354,6 +375,9 @@ export async function playBattleFrames(frames:BattlePlaybackFrame[],ui:PlaybackE
       }
       await applyFrame(frame);
     }
+    if(shatter)breaking=shatter();
+    await breaking;
+    shatter=breaking=undefined;
     clearAction();
     if(action.some(frame=>['CARD_READY','CLASH'].includes(frame.event.type)))await pause(230,signal);
   }

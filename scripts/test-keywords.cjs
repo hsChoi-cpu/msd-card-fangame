@@ -19,17 +19,20 @@ for(const boss of bosses)for(const e of Object.values(boss?.encounters??{})){
 }
 A.ok(scent)
 const {wakeCard,dreams}=require('../.test-dist/marian.js');[wakeCard,...dreams].forEach(card)
+const lapucelle=require('../.test-dist/lapucelle.js');[lapucelle.cards.sever,lapucelle.saint].forEach(card)
 for(const s of [...Object.values(E.SPIRITS),city.horse,city.bird,scent])[...s.cards,...s.passives].forEach(card)
 const label=new RegExp(Object.keys(names).sort((a,b)=>b.length-a.length).map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g')
 // '회피' also names a card type and a trigger; '독립' only contains '독'.
 const ordinary=(text,name,i)=>name==='독'&&text.startsWith('독립',i)||name==='회피'&&/^회피(?: ?(?:성공|실패|판정|카드)|에 성공)/.test(text.slice(i))
+// La Pucelle's awakened passive names effects of another passive, not the keywords.
+const ownEffect=new Set(['lapucelle-saint 피해량 감소','lapucelle-saint 위력 감소'])
 const missing=[]
 for(const [id,text] of texts){
  const links=refs[id]??[]
  let end=0
  for(const [i,name] of links){A.ok(i>=end&&text.startsWith(name,i),id+' '+name+' '+i);end=i+name.length}
  for(const {0:name,index:i} of text.matchAll(label))
-  if(!ordinary(text,name,i)&&!links.some(([j,l])=>j<=i&&i+name.length<=j+l.length))missing.push(id+' '+name+' '+i)
+  if(!ordinary(text,name,i)&&!ownEffect.has(id+' '+name)&&!links.some(([j,l])=>j<=i&&i+name.length<=j+l.length))missing.push(id+' '+name+' '+i)
 }
 A.deepEqual(missing,[])
 for(const id of Object.keys(refs))A.ok(texts.has(id),'unknown reference '+id)

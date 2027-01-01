@@ -157,6 +157,12 @@ const example = {
 
 규칙은 `src/marian.ts`, 검증은 `scripts/test-marian.cjs`와 `scripts/test-marian-ui.py`에 있습니다.
 
+## 라퓌셀
+
+체력 143, 마력 37, 속도 3~7의 회복형 마법소녀입니다. 이후 추가될 보스의 고정 편성으로 쓰일 예정이며, 지금은 보스 선택 화면에서 모든 보스·난이도를 해금한 뒤 훈련으로만 사용할 수 있습니다.
+
+규칙은 `src/lapucelle.ts`, 연출은 `src/lapucelle-ui.ts`, 검증은 `scripts/test-lapucelle.cjs`와 `scripts/test-lapucelle-ui.py`에 있습니다.
+
 ## V6.5 — 아바돈 OMEN 및 행동 슬롯 증가
 
 - 전투 → 첫 번째 보스 아바돈 → OMEN → 출전 편성으로 진입합니다. 최대 체력 559, 속도 2~5, 고유 패시브 3종 및 전용 카드 5종이 적용됩니다.

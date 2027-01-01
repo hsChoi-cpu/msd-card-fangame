@@ -24,6 +24,8 @@ with sync_playwright() as p:
   look('boss',f'boss{boss+1}')
   for i in page.evaluate('g.partyIds'):look(i,i)
   page.evaluate(MENU)
+ # Not part of any fixed party yet, so she is only reachable through training.
+ page.click('#openCollection');page.click('[data-detail="lapucelle"]');page.click('#collectionPlate [data-train="lapucelle"]');look('lapucelle','lapucelle');page.evaluate(MENU)
  page.click('#openCollection');page.click('[data-detail="ousia"]');page.click('#collectionPlate [data-train="ousia"]');look('boss','dummy')
  page.evaluate("()=>{const a=g.allies[0];for(const d of [City.horse,City.bird,...RaidEngine.SPIRITS])g.front.spawn(a,d)}")
  page.locator('.battle-hero .slot').first.click()
@@ -31,6 +33,6 @@ with sync_playwright() as p:
  # Animals fit inside the frame.
  assert sorted(whole)==['bird','rocinante'],whole
  b.close();assert not errors,errors
- assert len(seen)==5+14+1+4,sorted(seen)
+ assert len(seen)==5+15+1+4,sorted(seen)
  low={k:round(v,2) for k,v in seen.items() if v<.2};assert not low,low
 print('PASS report portraits',len(seen))

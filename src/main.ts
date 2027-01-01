@@ -12,6 +12,7 @@ import './v610-data';
 import './city';
 import './noctua';
 import './montre';
+import './lapucelle';
 import './marian';
 import './heroes';
 import './engine';

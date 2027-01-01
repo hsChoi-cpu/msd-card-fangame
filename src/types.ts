@@ -146,6 +146,8 @@ interface BattlePlaybackUnit {maxHp:number;
   pending:PendingKeyword[];
   counter: {remaining:number}|null;
   dream?:string;
+  /** La Pucelle only: her hidden passive is awake. */
+  saint?:boolean;
 }
 interface BattlePlaybackFrame {
   event:BattleEvent;
@@ -192,6 +194,9 @@ interface FieldContext extends HeroBattleContext {
   recordPlayback(type:string,details?:Record<string,unknown>):void;
   recordPlayingCard(owner:Combatant,target:Combatant|undefined,card:CardDefinition,power:number,type:string):void;
   settle():void;
+  partyIds:string[];
+  difficulty?:RaidDifficulty;
+  executeEffectAction(effect:any,owner:Combatant,target:Combatant,extra?:any):void;
   canSummon(owner:Combatant,def:SummonDefinition):boolean;
   reserveSummon(owner:Combatant,def:SummonDefinition):boolean;
   deferred:(()=>void)[];

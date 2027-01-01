@@ -15,7 +15,7 @@
   "include": [
     "src/types.ts",
     "src/engine.ts", "src/summons.ts", "src/v690-data.ts", "src/skadi-reaper.ts",
-    "src/v610-data.ts","src/city.ts","src/noctua.ts","src/montre.ts","src/heroes.ts",
+    "src/v610-data.ts","src/city.ts","src/noctua.ts","src/montre.ts","src/lapucelle.ts","src/heroes.ts",
     "src/xenia.ts",
     "src/whitney.ts",
     "src/expansion.ts",

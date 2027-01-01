@@ -13,6 +13,7 @@ export const bundledIdleSprites: Readonly<Record<string, string>> = {
   'soldier': 'assets/characters/idle/soldier-idle.webp',
   'raid-3': 'assets/characters/idle/abraxas-idle.png',
   'scent': 'assets/characters/idle/scent-idle.png',
+  lapucelle: 'assets/characters/idle/lapucelle-idle.webp',
   montre: 'assets/characters/idle/montre-idle.webp',
   noctua: 'assets/characters/idle/noctua-idle.webp',
   zeta: 'assets/characters/idle/zeta-idle.webp',

@@ -1,6 +1,7 @@
 import {createSoundBoard,type SoundSettings} from './sound';
 import { playBattleFrames } from './battle-playback';
 import { createTimeStopUi } from './time-stop-ui';
+import { createSaintUi } from './lapucelle-ui';
 import { icons } from './icons';
 import { references } from './references';
 import { keywordCatalog } from './keywords';
@@ -41,7 +42,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
   const originalHeroes=HEROES as PlayableHero[];
   const city=(window as any).City;
   const isOwned=(id:string)=>campaign.isHeroUnlocked(raidProgress,id);
-  const canTrain=(id:string)=>isOwned(id)||(['ts','skadi','reaper','quixote','pavel','ousia','noctua','montre'].includes(id)&&raidProgress.developerUnlock===true);
+  const canTrain=(id:string)=>isOwned(id)||(['ts','skadi','reaper','quixote','pavel','ousia','noctua','montre','lapucelle'].includes(id)&&raidProgress.developerUnlock===true);
   const canDeploy=(id:string)=>isOwned(id)||(raidProgress.developerUnlock===true&&['skadi','reaper'].includes(id));
   const fixedParty=():readonly string[]|undefined=>raidRoute
     ?raidBosses[raidRoute.index]?.encounters[raidRoute.difficulty]?.fixedParty:undefined;
@@ -334,6 +335,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
   const abra=(window as any).Abraxas;
   const marian=(window as any).Marian;
   const montre=(window as any).Montre;
+  const lapucelle=(window as any).Lapucelle;
   const spirits=[...(window as any).RaidEngine.SPIRITS,abra.scent,city.horse,city.bird];
   const related:Record<string,string[]>={quixote:['rocinante'],ousia:['bird'],reaper:['archer','soldier'],abra:['scent']};
   const groups=[...HEROES,...raidBosses.flatMap(x=>x?[x.encounters.OMEN]:[]).filter(Boolean),...spirits];
@@ -344,6 +346,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
   }
   for(const u of spirits)objects.set('s:'+u.id,u);
   objects.set('c:'+marian.wakeCard.id,marian.wakeCard);
+  objects.set('c:'+lapucelle.cards.sever.id,lapucelle.cards.sever);
   for(const d of marian.dreams)objects.set('p:'+d.id,d);
   const order=Object.keys(icons);
   const limits:Record<string,number>={...reha.limits,...city.limits,...(window as any).Noctua.limits,...(window as any).Montre.limits,...marian.limits,YVONNE_SEED:5,XENIA_LUCK:1000,XENIA_DEPLETION:2,WHITNEY_ARM:5,WHITNEY_LEG:5,VERONICA_GOLDEN:1,VERONICA_HONOR:1,VERONICA_CRACK:1,VERONICA_WARD:1,UNION_ATTACHMENT:5,UNION_OBSESSION:1,UNION_MENTAL:10,UNION_OBSERVATION:5,EDEN_CHAIN:1,EDEN_WORK:5,EDEN_BREACH:3,EDEN_SHAKE:10,INCAPACITATED:1,LOCKDOWN:1,TAUNT:1,TS_GEAR:5,TS_AMMO:6,SKADI_STANCE:1,SKADI_MARK:1,SKADI_AIM:4,REAPER_SOUL:20,REAPER_WILL:1,REAPER_DELUSION:1,IDEAL:10,FLIGHT:1,ABADDON_HUNGER:5,ABADDON_SATIETY:10,ABADDON_FRUSTRATION:3};
@@ -460,6 +463,9 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
   };
   const galleryTab=(id:string):[string,string][]=>galleries[id]?[['gallery',galleries[id].label]]:[];
   // Cards already listed in such a tab are left out of the deck lists.
+  // La Pucelle's hidden passive and its card are only listed once they have shown themselves on screen.
+  const reportPassives=(u:Combatant)=>u.id==='lapucelle'?lapucelle.passivesOf(u):u.passives??u.passive;
+  const reportCards=(u:Combatant,hero?:PlayableHero)=>cardGroups([...hero?.deck??[],...(u.saint?[lapucelle.cards.sever]:[])],hero?.id==='ousia'?[]:listedGenerated(hero));
   const listedGenerated=(hero?:PlayableHero)=>hero?.generatedCards?.filter(c=>!montre.timeCards.includes(c));
   function keywordBody(id:string,val?:number,links=false,unit:any=inspectedUnit){
     const info=reportKeywords.get(id);if(!info)return '';
@@ -518,7 +524,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
   function statusOf(c:any,u:any){
     if(!u)return '';
     const s=abra.state(game),a=game.allies.some(x=>x!==u&&x.hp>0);
-    const flags={'abra-princess':!!abra.mitigation(game,u),'abra-sky':!!(game.kw(u,'HASTE')&&game.kw(u,'FLIGHT')),'abra-struggle':!!s.strong,'skadi-support':!!game.kw(u,'SKADI_STANCE'),'reaper-memory':game.kw(u,'REAPER_SOUL')>=5&&a||game.summons.some(x=>x.side==='ALLY'&&['archer','soldier'].includes(x.summon.id)),'reaper-warmth':!u.warmthUsed||game.kw(u,'REAPER_DELUSION'),'noctua-blind':(window as any).Noctua.blind(u)};
+    const flags={'abra-princess':!!abra.mitigation(game,u),'abra-sky':!!(game.kw(u,'HASTE')&&game.kw(u,'FLIGHT')),'abra-struggle':!!s.strong,'skadi-support':!!game.kw(u,'SKADI_STANCE'),'reaper-memory':game.kw(u,'REAPER_SOUL')>=5&&a||game.summons.some(x=>x.side==='ALLY'&&['archer','soldier'].includes(x.summon.id)),'reaper-warmth':!u.warmthUsed||game.kw(u,'REAPER_DELUSION'),'noctua-blind':(window as any).Noctua.blind(u),'lapucelle-hidden':false};
     const used={'reaper-warmth':u.warmthUsed,'abra-wings':s.used};
     const left={'whitney-follow-up':(window as any).Whitney.remaining(game,u),'skadi-symmetry':u.symmetryTurn===game.turn?0:1,'noctua-iai':u.iaiTurn===game.turn?0:1,'montre-detective':u.wins?.turn===game.turn&&u.wins.solved?0:1};
     const on=u.hp>0&&!u.gone&&!game.passiveSealed(u,c)&&(flags[c.id]??true);
@@ -652,7 +658,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     }
     if(extras(reportBody,tab,inspectedUnit,true))return;
     if(tab==='passives'){
-      reportBody.innerHTML=`<div class="report-passives">${passiveDescriptions(inspectedUnit.passives??inspectedUnit.passive,true,inspectedUnit)}</div>`;
+      reportBody.innerHTML=`<div class="report-passives">${passiveDescriptions(reportPassives(inspectedUnit),true,inspectedUnit)}</div>`;
       return;
     }
     const boss=inspectedUnit.id==='boss'||!!inspectedUnit.summon;
@@ -673,7 +679,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
       return;
     }
     const template=originalHeroes.find(hero=>hero.id===inspectedUnit?.id);
-    const groups=boss?cardGroups(cards):cardGroups(template?.deck??[],template?.id==='ousia'?[]:listedGenerated(template));
+    const groups=boss?cardGroups(cards):reportCards(inspectedUnit,template);
     reportBody.innerHTML=`<div class="report-summary" aria-label="${boss?'보스 기술':'보유 카드 수량'}">${groups.map(({card,count})=>`
       <div class="report-summary-entry"><div class="report-summary-card">
         ${card.image?slotIllustration(card):''}<strong>${esc(card.name)}</strong>${origin(card)}
@@ -690,7 +696,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     const special=galleries[unit.id==='boss'?bossKey(unit.name):unit.id],specialTab=unitDialog.querySelector<HTMLButtonElement>('[data-report-tab="gallery"]');
     specialTab.hidden=!special;
     specialTab.textContent=special?.label??'';
-    reportDeck=unit.summon?unit.summon.cards:unit.id==='boss'?game.encounter.moves:cardGroups(template?.deck??[],template?.id==='ousia'?[]:listedGenerated(template)).map(group=>group.card);
+    reportDeck=unit.summon?unit.summon.cards:unit.id==='boss'?game.encounter.moves:reportCards(unit,template).map(group=>group.card);
     reportKeywords=keywordCatalog(K,[...raidKeywordGroups,game.encounter.resources??{}]);
 
     inspectionOrigin=origin;
@@ -1219,14 +1225,14 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
       toast(partyError);
       return;
     }
-    startBattle(partyIds,limit,encounter);
+    startBattle(partyIds,limit,encounter,raidRoute.difficulty);
   }
-  function startBattle(ids:string[],limit:number,encounter:BossEncounter){
+  function startBattle(ids:string[],limit:number,encounter:BossEncounter,difficulty?:RaidDifficulty){
     stopPlayback();
     if(unitDialog.open)unitDialog.close();
     pendingSpecial=null;
     $('specialTargetPanel').classList.add('hidden');
-    game=new RaidBattle(Math.random,{partyIds:[...ids],maxPartySize:limit,encounter});
+    game=new RaidBattle(Math.random,{partyIds:[...ids],maxPartySize:limit,encounter,difficulty});
     cancelShow();
     handledResult=false;
     fading.clear();
@@ -1240,9 +1246,11 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     playback=null;
     playbackFrame=undefined;
     $('battlePlayback').replaceChildren();
+    saintUi.reset();
     $('battleArena').classList.remove('playing-turn');
   }
   const reducedMotion=()=>document.documentElement.classList.contains('reduced-motion')||window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const saintUi=createSaintUi({instant:reducedMotion,sound:name=>sound.play(name)});
   const timeStop=createTimeStopUi({
     battle:()=>screen==='battle'?game:null,busy:()=>!!playback,instant:reducedMotion,
     release:()=>releaseTime(),sound:name=>sound.play(name),toast,
@@ -1433,7 +1441,9 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     cardType:(type:CardType)=>T[type]||type,
     keywordName:(id:string,source?:string)=>PLAYER_KEYWORDS[id]?.name??(id==='TAUNT'?battle.keywordLabel(id,source):K[id]??id),
     render:(frame:BattlePlaybackFrame)=>renderPlaybackFrame(frame,displayedHero),
-    sound:sound.play
+    sound:sound.play,
+    awaken:(signal:AbortSignal)=>saintUi.awaken(battle.getUnit('lapucelle'),signal),
+    sever:saintUi.sever
   });
   // Go: the battle resolves every reservation at once, then the recorded actions are shown in order.
   async function releaseTime():Promise<void> {
@@ -1582,13 +1592,13 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
         const label=x.card.name+' · '+cardTypeLabel(x.card,game.cardHitCount(u,x.card))+' · 위력 '+game.previewPower(u,x.card,t)+' · 속도 '+x.speed+' → '+(t?.name??'')
         return '<div class="boss-action-wrap"><span class="hex-speed enemy-hex">'+x.speed+'</span><button class="intent drop-intent '+(pair?'linked':'')+'" data-intent="'+esc(x.id)+'" aria-label="'+esc(label)+'"><span class="action-art">'+slotIllustration(x.card)+'</span></button></div>'
       }).join('')
-      return '<article class="battle-hero enthralled" style="order:'+u.formationIndex+'"><div class="hero-slots">'+slots+'</div><button class="hero-body unit-sprite" data-unit="'+u.id+'" aria-label="'+esc(u.name)+' 전투 정보">'+spriteMarkup(u)+'</button>'+battleVitals(u)+'</article>'
+      return '<article class="battle-hero enthralled'+(u.saint?' saint':'')+'" style="order:'+u.formationIndex+'"><div class="hero-slots">'+slots+'</div><button class="hero-body unit-sprite" data-unit="'+u.id+'" aria-label="'+esc(u.name)+' 전투 정보">'+spriteMarkup(u)+'</button>'+battleVitals(u)+'</article>'
     }).join('')
     $('heroes').innerHTML=party().map((u:Combatant,index:number)=>{
       if(u.side==='ENEMY')return '';
       const depth=[2,0,1][index%3],sleeping=isAsleep(u);
       if(u.gone)return departedMarkup(u,index,depth);
-      return `<article class="battle-hero ${selected?.ownerId===u.id?'selected':''} ${u.hp<=0?'fallen':''} ${sleeping?'asleep':''}" style="order:${index};--unit-depth:${depth};--unit-scale:${[.9,.95,1][depth]}">
+      return `<article class="battle-hero ${u.saint?'saint':''} ${selected?.ownerId===u.id?'selected':''} ${u.hp<=0?'fallen':''} ${sleeping?'asleep':''}" style="order:${index};--unit-depth:${depth};--unit-scale:${[.9,.95,1][depth]}">
       <div class="hero-slots">${sortSlotsBySpeed(planning?u.slots:[]).map((s:any,i:number)=>{
         const c=game.cardForSlot(s),intent=game.allIntents().find((it:any)=>it.id===s.targetIntentId);
         return `<div class="ally-action-wrap"><span class="hex-speed ally-hex">${s.speed}</span><button type="button" class="slot ${selectedSlotId===s.id?'selected':''} ${c?'equipped':'empty'}" data-slot="${esc(s.id)}" draggable="${planning&&!!c}" ${!planning?'disabled':''} aria-label="${esc(u.name)} 슬롯 ${i+1}, 속도 ${s.speed}${sleeping?', 수면으로 사용 불가':''}${c?`, ${esc(c.name)}, ${cardTypeLabel(c,game.cardHitCount(u,c))}, 위력 ${game.previewPower(u,c,intent?game.intentOwner(intent):game.getUnit(s.targetId??"boss"),intent)}`:', 카드 미장착'}${intent?', 합 연결됨':''}" title="${sleeping?'수면 상태에서는 사용할 수 없습니다.':c?'적 슬롯에 드래그해 합 교체 또는 일방 공격':'클릭하여 손패 표시'}"><span class="action-art">${c?slotIllustration(c):'<span class="action-art-empty" aria-hidden="true">＋</span>'}</span></button></div>`;
@@ -1615,6 +1625,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     if(game.boss.show?.length)void stageShow(game,game.boss.show.splice(0));
     renderDiscardChoice();
     timeStop.sync();
+    void saintUi.notice(game.getUnit('lapucelle'));
     for(const side of ['ally','enemy'] as const)hideSlotInfo(side);
     const focused=document.activeElement as HTMLElement;
     if(focused?.matches?.('[data-slot],[data-intent]'))showSlotInfo(focused);

@@ -294,5 +294,14 @@ export const references:Record<string,[number,string,string][]>={
   "MARIAN_CLOUD":[[62,"속박","BIND"],[72,"속박","BIND"],[78,"사고 분산","DISTRACTION"],[90,"수면","MARIAN_SLEEP"],[173,"수면","MARIAN_SLEEP"],[181,"수면","MARIAN_SLEEP"]],
   "MARIAN_SLEEP":[[22,"행동 불능","INCAPACITATED"],[51,"꿈구름","MARIAN_CLOUD"],[93,"행동 불능","INCAPACITATED"]],
   "MARIAN_EROSION":[[33,"수면","MARIAN_SLEEP"],[73,"영원한 꿈","MARIAN_ETERNAL"]],
-  "MARIAN_LAND":[[30,"수면","MARIAN_SLEEP"]]
+  "MARIAN_LAND":[[30,"수면","MARIAN_SLEEP"]],
+  "lapucelle-flat":[[7,"호흡","BREATH"],[45,"재생","REGEN"]],
+  "lapucelle-disarm":[[17,"신속","HASTE"],[32,"출혈","BLEED"],[58,"공격력 감소","ATTACK_DOWN"]],
+  "lapucelle-parry":[[20,"신속","HASTE"],[26,"호흡","BREATH"]],
+  "lapucelle-answer":[[6,"보호막","SHIELD"],[64,"피해량 감소","DAMAGE_DOWN"]],
+  "lapucelle-mend":[[57,"재생","REGEN"]],
+  "lapucelle-rescue":[[15,"재생","REGEN"]],
+  "lapucelle-sever":[[10,"보호","PROTECTION"],[14,"보호막","SHIELD"],[82,"취약","VULNERABLE"],[88,"마비","PARALYSIS"],[113,"취약","VULNERABLE"]],
+  "lapucelle-light":[[16,"재생","REGEN"],[86,"재생","REGEN"]],
+  "lapucelle-saint":[[46,"화합의 가능성","p:lapucelle-harmony"],[102,"공간참-搖","c:lapucelle-sever"],[121,"공간참-搖","c:lapucelle-sever"]]
 };
