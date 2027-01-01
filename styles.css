@@ -1562,7 +1562,8 @@ button.poster:hover { rotate:0deg; scale:1.03; }
 .poster-art { position:relative; display:block; flex:1; min-height:0; overflow:hidden; background:linear-gradient(#56466d,#2b2744); }
 .poster-art .night-art { position:absolute; left:50%; top:5%; height:235%; translate:-50% 0; }
 .poster[data-codex-boss="2"] .night-art { top:-4%; height:215%; translate:-40% 0; }
-.poster-art.masked .night-art { filter:brightness(0) opacity(.82); }
+.report-keyword-heading .masked img { filter:brightness(0) opacity(.82); }
+:is(.poster-art,.archive-body).masked .night-art { filter:brightness(0) opacity(.82); }
 .poster.blank { background:linear-gradient(160deg,#2b3456,#1a2242); }
 body.night .poster.blank { color:#8f9cc2; }
 .poster.blank::before { background:radial-gradient(circle at 35% 30%,#9aa6cc,#4c5880 60%); }

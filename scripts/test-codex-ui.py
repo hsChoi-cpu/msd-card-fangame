@@ -38,6 +38,10 @@ with sync_playwright() as p:
   assert summons.count()==(b['name']=='아브락사스')
   if summons.count():
    summons.click();assert '잔향' in page.inner_text('#codexDetailTab')
+   dark=lambda s:'brightness(0)' in page.evaluate("s=>getComputedStyle(document.querySelector(s)).filter",s)
+   assert dark('#codexDetailTab .summon-art .night-art')
+   c('#codexDetail [data-collection-tab="passives"]');page.locator('#codexDetailTab [data-report-keyword^="s:"]').first.click()
+   assert page.inner_text('#reportKeywordName')=='잔향' and dark('#reportKeywordIcon img')
  c('[data-codex-difficulty="CALAMITY"]')
  assert page.locator('#codexDetailTab').count()==0 and '준비 중' in page.inner_text('#codexDetail')
  c('#codexBack');c('#openCollection');c('[data-detail="zeta"]')
@@ -48,7 +52,9 @@ with sync_playwright() as p:
   assert ('OBLIVION' in levels())==shown,(save,levels())
   first,second=(page.locator(f'[data-codex-boss="{i}"]') for i in (0,1))
   assert first.locator('.codex-stamp').count()==1 and first.locator('.masked').count()==0
-  if save=='{regularClears:1}':
+  if save!='{regularClears:1}':
+   c('[data-codex-boss="2"]');c('#codexDetail [data-collection-tab="summons"]');assert not dark('#codexDetailTab .summon-art .night-art');c('[data-codex-boss="0"]')
+  else:
    assert second.locator('.codex-stamp').count()==0 and second.locator('.masked').count()==1
    c('[data-codex-difficulty="CALAMITY"]');assert page.locator('.codex-stamp').count()==0 and first.locator('.masked').count()==0
  for width in [1920,1280,390]:

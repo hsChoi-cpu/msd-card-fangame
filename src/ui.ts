@@ -541,6 +541,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     $('reportKeywordName').textContent=obj?.name??(id!=='TAUNT'?info.name:giver?info.name+'-'+giver.name:anchor.textContent?.startsWith(info.name+'-')?anchor.textContent:info.name);
     const icon=$('reportKeywordIcon');
     const path=obj?(obj.cards?bundledIdleSprites[obj.id]:unitImage(obj.image)):imageFor(id);
+    icon.classList.toggle('masked',!!obj?.cards&&!!anchor.closest('#codexDetail')&&!bossMet(codexBoss));
     icon.innerHTML=path?'<img alt="" src="'+esc(path)+'">':obj&&id.startsWith('c:')?slotIllustration(obj):'';
     const def=$('reportKeywordDefinition');
     const {value,counted,reserved,origin:src}=anchor.dataset;
@@ -849,6 +850,8 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
   }
 
   let codexBoss=0;
+  // Until a boss has been beaten once, its artwork and its summons' stay silhouettes. Names and data are always readable.
+  const bossMet=(index:number)=>raidDifficulties.some(level=>campaign.isCleared(visibleRaidProgress(),index,level));
   let codexTab='passives';
   let codexDifficulty:RaidDifficulty='OMEN';
   // Like the raid screen, the codex reveals OBLIVION only once it is unlocked.
@@ -863,8 +866,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     const progress=visibleRaidProgress();
     const {list,cleared}=omenProgress();
     $('codexCount').textContent=`OMEN 클리어 ${cleared} / ${list.length}`;
-    // The artwork stays a silhouette until the boss has been beaten once. Name and data are always readable.
-    const met=(index:number)=>raidDifficulties.some(level=>campaign.isCleared(progress,index,level));
+    const met=bossMet;
     const stamp=(index:number)=>campaign.isCleared(progress,index,codexDifficulty)?'<span class="codex-stamp">클리어</span>':'';
     $('codexGrid').innerHTML=raidBosses.map((entry,index)=>{
       const number=`<small>No. ${String(index+1).padStart(2,'0')}</small>`;
@@ -888,6 +890,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     const boss=raidBosses[codexBoss]?.encounters[codexDifficulty];
     if(!boss)return;
     const section=$('codexDetailTab');
+    section.classList.toggle('masked',!bossMet(codexBoss));
     $('codexDetail').querySelectorAll<HTMLElement>('[data-collection-tab]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.collectionTab===tab)));
     section.scrollTop=0;
     if(tab==='passives')section.innerHTML=passiveDescriptions(boss.passives,true);
