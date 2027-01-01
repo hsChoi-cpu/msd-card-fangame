@@ -21,7 +21,7 @@ with sync_playwright() as p:
  def enter(index=2):
   c('[data-raid-boss="%d"]'%index);c('[data-difficulty="OMEN"]');c('#chooseRaid')
   if index==2:
-   assert page.locator('.order-copy strong').all_inner_texts()==['◈ 티에스','◈ 리퍼','◈ 스카디']
+   assert page.locator('.order-copy strong').all_inner_texts()==['티에스','리퍼','스카디']
   c('#applyParty')
   assert e("g.boss.hp===g.boss.maxHp&&!bossSprite.classList.contains('playback-fallen')&&getComputedStyle(bossSprite).opacity==='1'")
  try:

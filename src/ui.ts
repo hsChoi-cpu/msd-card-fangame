@@ -5,6 +5,7 @@ import { icons } from './icons';
 import { references } from './references';
 import { keywordCatalog } from './keywords';
 import { bundledIdleSprites } from './idle-sprites';
+import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
 
 (() => {
   'use strict';
@@ -911,25 +912,95 @@ import { bundledIdleSprites } from './idle-sprites';
   function formationLimit():number {
     return raidRoute?campaign.partyLimit(raidRoute.index,raidRoute.difficulty):6;
   }
+  const spriteArt=(id:string)=>artMarkup(esc(unitImage(bundledIdleSprites[id])));
+  const bossArt=(index:number)=>artMarkup(esc(unitImage(raidBosses[index]?.portrait)||unitImage(bundledIdleSprites[`raid-${index+1}`])));
+  // Main menu, boss selection and formation share one backdrop. Each cleared OMEN lights more of the city.
+  const nightScreens:readonly Screen[]=['home','raid','formation'];
+  function omenProgress() {
+    const progress=visibleRaidProgress();
+    const list=raidBosses.flatMap((entry,index)=>entry?.encounters.OMEN?[{index,name:entry.name,cleared:!!campaign.isCleared(progress,index,'OMEN')}]:[]);
+    return {list,cleared:list.filter(boss=>boss.cleared).length};
+  }
+  function paintCity():void {
+    if(!nightScreens.includes(screen))return;
+    const {list,cleared}=omenProgress();
+    drawNightCity(document.getElementById('nightCity') as HTMLCanvasElement,cleared/Math.max(1,list.length),screen!=='raid');
+  }
+  let homeHeroId='';
+  function homeHeroes():PlayableHero[] {
+    const owned=originalHeroes.filter(hero=>isOwned(hero.id));
+    // Before the first clear the menu shows the party of the first OMEN.
+    return owned.length?owned:originalHeroes.filter(hero=>raidBosses[0]?.encounters.OMEN?.fixedParty?.includes(hero.id));
+  }
+  function renderHome(swap=false):void {
+    const heroes=homeHeroes();
+    const others=heroes.filter(hero=>hero.id!==homeHeroId);
+    const hero=swap?heroes[(heroes.findIndex(h=>h.id===homeHeroId)+1)%heroes.length]
+      :others.length?others[Math.floor(Math.random()*others.length)]:heroes[0];
+    homeHeroId=hero.id;
+    $('homeHero').innerHTML=spriteArt(hero.id);
+    $('homeHeroName').textContent=hero.name;
+    $('homeHeroLine').textContent=[...(PASSIVES[hero.id]??[]),...hero.deck].map((card:CardDefinition)=>card.flavor?.trim()).find(line=>line&&line.length<90)??'';
+    $('homeSwap').classList.toggle('hidden',heroes.length<2);
+    const {list,cleared}=omenProgress();
+    const next=list.find(boss=>!boss.cleared);
+    $('homeNext').textContent=next?`다음 상대 · ${next.name}`:'모든 OMEN 클리어';
+    $('homeNextLevel').textContent=next&&!campaign.isUnlocked(visibleRaidProgress(),next.index,'OMEN')?'OMEN · 잠김':'OMEN';
+    $('homeNextArt').innerHTML=bossArt((next??list[list.length-1]).index);
+    $('homeHeroCount').textContent=`${originalHeroes.length}명`;
+    $('homeBossCount').textContent=`${list.length}체`;
+    $('homeProgress').innerHTML=list.map(boss=>`<i class="${boss.cleared?'lit':''}"></i>`).join('')+`<span>OMEN ${cleared} / ${list.length} 클리어</span>`;
+  }
+
+  let formationFocus='';
   function renderFormation(){
     const locked=fixedParty();
     if(!locked)partyIds=partyIds.filter(canDeploy);
     const limit=formationLimit();
     const partyError=partySizeError(partyIds.length,limit);
-    $('partyCount').textContent=`출전 인원 ${partyIds.length} / ${limit}`;
+    if(!partyIds.includes(formationFocus))formationFocus=partyIds[0]??'';
+    $('partyCount').textContent=`출전 ${partyIds.length} / ${limit}`;
     $('formationFeedback').textContent=partyError;
     $('formationFeedback').classList.toggle('hidden',!partyError);
     $('applyParty').disabled=!!partyError;
-    $('partyPicker').innerHTML=originalHeroes.filter((h:any)=>locked?locked.includes(h.id):canDeploy(h.id)).map((h:any)=>{
-      const idx=partyIds.indexOf(h.id);
-      return `<button type="button" class="roster-item ${idx>=0?'active':''}" data-party="${esc(h.id)}"${locked?' disabled':''}${idx<0&&partyIds.length>=limit?' aria-disabled="true"':''}><span class="roster-symbol">${esc(h.symbol||'◈')}</span><span class="roster-copy"><strong>${esc(h.name)}</strong><small>${h.role?esc(h.role)+" · ":""}속도 ${h.speed.join('~')}</small></span><span class="roster-action">${idx>=0?`<b class="order-marker">${idx+1}</b> 편성됨`:'+ 추가'}</span></button>`;
-    }).join('');
-    const slotCounts=actionSlotCounts(partyIds.length,1);
+    const slotCounts=partyIds.length?actionSlotCounts(partyIds.length,1):[];
+    $('partyOrder').style.setProperty('--members',String(Math.max(limit,partyIds.length)));
     $('partyOrder').innerHTML=partyIds.map((id,i)=>{
-      const h=originalHeroes.find((c:any)=>c.id===id);
-      return `<div class="order-item"><div class="order-number">${i+1}</div><div class="order-copy"><strong>${esc(h.symbol||'◈')} ${esc(h.name)}</strong><small>첫 턴 슬롯 ${slotCounts[i]}개 · 첫 턴 ${slotCounts[i]+2}장</small></div><div class="order-buttons"><button data-move="${esc(id)}" data-direction="up" title="앞으로" ${i===0?'disabled':''}>↑</button><button data-move="${esc(id)}" data-direction="down" title="뒤로" ${i===partyIds.length-1?'disabled':''}>↓</button><button data-party="${esc(id)}" title="편성 제외" ${locked?'disabled':''}>×</button></div></div>`;
-    }).join('');
+      const h=originalHeroes.find((c:any)=>c.id===id)!;
+      return `<button type="button" class="line-unit" data-member="${esc(id)}" aria-pressed="${id===formationFocus}" aria-label="${i+1}번 ${esc(h.name)}, 좌우 방향키로 순서 변경">${spriteArt(id)}<span class="order-copy"><b>${i+1}</b><strong>${esc(h.name)}</strong></span></button>`;
+    }).join('')+(locked?'':'<span class="line-empty" aria-hidden="true"><i>+</i></span>'.repeat(Math.max(0,limit-partyIds.length)));
+    const hero=originalHeroes.find(h=>h.id===formationFocus);
+    const at=partyIds.indexOf(formationFocus);
+    $('partyInfo').innerHTML=hero?`<h3>${esc(hero.name)}<small>${esc([hero.role,`첫 턴 슬롯 ${slotCounts[at]}개 · ${slotCounts[at]+2}장`].filter(Boolean).join(' · '))}</small></h3>
+      <p class="party-stats"><span>체력<b>${hero.maxHp}</b></span><span>마력<b>${hero.maxMana}</b></span><span>속도<b>${hero.speed.join('~')}</b></span></p>
+      <p class="party-keywords">${(hero.keywords??[]).filter((k:string)=>imageFor(k)).slice(0,4).map((k:string)=>`<span data-key="${esc(k)}"><img src="${imageFor(k)}" alt="">${esc(K[k]||k)}</span>`).join('')}</p>`
+      :'<p>출전할 캐릭터를 선택하세요.</p>';
+    const slotRule='첫 턴에는 각 출전자가 슬롯 하나를 받습니다. 다음 턴부터 편성 순서대로 매 턴 하나씩 추가되며 최대 6개입니다.';
+    const scroll=$('partyPicker').querySelector('.party-faces')?.scrollLeft??0;
+    $('partyPicker').innerHTML=locked
+      ?`<div class="party-fixed"><p><b>${esc(raidRoute!.difficulty)} 고정 편성</b><br>정해진 ${locked.length}명으로 진행하며 순서만 바꿀 수 있습니다.</p><p>${slotRule}</p></div>`
+      :`<p title="${slotRule}"><b>마법 소녀</b> · 눌러서 출전하거나 제외</p><div class="party-faces">${originalHeroes.filter((h:any)=>canDeploy(h.id)).map((h:any)=>{
+        const idx=partyIds.indexOf(h.id);
+        return `<button type="button" class="party-face" data-party="${esc(h.id)}" aria-pressed="${idx>=0}"${idx<0&&partyIds.length>=limit?' aria-disabled="true"':''}>${spriteArt(h.id)}${idx>=0?`<b>${idx+1}</b>`:''}<span>${esc(h.name)}</span></button>`;
+      }).join('')}</div>`;
+    const faces=$('partyPicker').querySelector('.party-faces');
+    if(faces)faces.scrollLeft=scroll;
   }
+  function renderFormationFoe():void {
+    const encounter=raidRoute&&raidBosses[raidRoute.index]?.encounters[raidRoute.difficulty];
+    $('formationRaid').innerHTML=encounter&&raidRoute?`<span>${raidRoute.difficulty}</span><strong>${esc(encounter.name)}</strong><small>체력 ${encounter.maxHp}</small>`:'';
+    $('formationFoe').innerHTML=raidRoute?bossArt(raidRoute.index):'';
+    $('formationGoal').textContent=encounter&&raidRoute?`${encounter.name} · ${raidRoute.difficulty}`:'';
+  }
+  function moveMember(id:string,to:number):void {
+    const from=partyIds.indexOf(id);
+    if(from<0||to<0||to>=partyIds.length)return;
+    partyIds.splice(from,1);
+    partyIds.splice(to,0,id);
+    formationFocus=id;
+    renderFormation();
+  }
+  const memberButton=(id:string)=>$('partyOrder').querySelector<HTMLElement>(`[data-member="${id}"]`);
   function saveRaidProgress():void {
     try { localStorage.setItem(RAID_SAVE,JSON.stringify(raidProgress)); } catch {}
   }
@@ -947,14 +1018,18 @@ import { bundledIdleSprites } from './idle-sprites';
       const unlocked=campaign.isUnlocked(progress,index,'OMEN');
       const cleared=campaign.isCleared(progress,index,'CALAMITY');
       const label=entry?.name??`보스 ${index+1}`;
-      return `<button class="raid-node ${unlocked?'':'locked'} ${cleared?'cleared':''}" type="button" data-raid-boss="${index}" style="--x:${x.toFixed(3)}%;--y:${y.toFixed(3)}%" aria-pressed="${index===bossIndex}" aria-label="${esc(label)}, ${cleared?'CALAMITY 클리어':unlocked?'개방':'잠김'}"><span>${String(index+1).padStart(2,'0')}</span>${cleared?'<span class="raid-node-dot" aria-hidden="true"></span>':''}</button>`;
+      const art=unlocked&&entry?bossArt(index):'';
+      const marks=unlocked?(['OMEN','CALAMITY'] as const).map(level=>`<i class="${campaign.isCleared(progress,index,level)?'done':''}"></i>`).join(''):'';
+      const number=String(index+1).padStart(2,'0');
+      return `<button class="raid-node ${unlocked?'':'locked'} ${cleared?'cleared':''} ${art?'portrait':''}" type="button" data-raid-boss="${index}" style="--x:${x.toFixed(3)}%;--y:${y.toFixed(3)}%" aria-pressed="${index===bossIndex}" aria-label="${esc(label)}, ${cleared?'CALAMITY 클리어':unlocked?'개방':'잠김'}">${art}<b>${number}</b>${marks}</button>`;
     }).join('');
+    $('raidDial').style.setProperty('--trail',String(Math.floor(progress.regularClears/2)*30));
     const entry=raidBosses[bossIndex];
-    const portrait=unitImage(entry?.portrait)||unitImage(bundledIdleSprites[`raid-${bossIndex+1}`]);
-    $('raidPortrait').innerHTML=portrait?`<img src="${esc(portrait)}" alt=""/>`:'<span></span>';
+    const number=String(bossIndex+1).padStart(2,'0');
+    $('raidArt').classList.toggle('locked',!campaign.isUnlocked(progress,bossIndex,'OMEN'));
+    $('raidArt').innerHTML=(entry&&bossArt(bossIndex))||`<span class="raid-unknown">${number}</span>`;
+    $('raidBossNumber').textContent=number;
     $('raidBossName').textContent=entry?.name??`보스 ${bossIndex+1}`;
-    $('raidBossStatus').textContent=!campaign.isUnlocked(progress,bossIndex,'OMEN')
-      ?'잠김':entry?'개방':'전투 준비 중';
     $('raidDifficulties').innerHTML=raidDifficulties.filter(level=>level!=='OBLIVION'||campaign.isUnlocked(progress,bossIndex,level)).map(level=>{
       const unlocked=campaign.isUnlocked(progress,bossIndex,level);
       const status=campaign.isCleared(progress,bossIndex,level)?'클리어':!unlocked?'잠김':entry?.encounters[level]?'도전 가능':'개방 · 준비 중';
@@ -978,11 +1053,18 @@ import { bundledIdleSprites } from './idle-sprites';
   function playRaidTick():void {
     sound.play('tick');
   }
+  // The light starts 48 degrees before the top and advances 2 degrees per clear.
+  function setRaidMarker(clears:number):void {
+    const share=clears/campaign.regularClearCount;
+    $('raidMarker').style.setProperty('--marker-angle',`${(clears-campaign.regularClearCount)*2}deg`);
+    $('raidScreen').style.setProperty('--ember',(share**2*.9).toFixed(3));
+    $('raidScreen').style.setProperty('--doom',(share===1?1:.12+.6*share**1.3).toFixed(3));
+  }
   function enterRaidScreen():void {
     const marker=$('raidMarker');
     const before=raidProgress.announcedClears;
     const after=raidProgress.regularClears;
-    marker.style.setProperty('--marker-angle',`${before-campaign.regularClearCount}deg`);
+    setRaidMarker(before);
     renderRaidSelection();
     const oblivionCount=raidProgress.oblivionClears.length;
     const newOblivion=oblivionCount>raidProgress.announcedOblivion;
@@ -1008,7 +1090,7 @@ import { bundledIdleSprites } from './idle-sprites';
       playRaidMusic();
     };
     revealTimer=setTimeout(()=>{
-      marker.style.setProperty('--marker-angle',`${after-campaign.regularClearCount}deg`);
+      setRaidMarker(after);
       if(newOblivion&&typeof marker.animate==='function'&&
         !document.documentElement.classList.contains('reduced-motion')&&
         !window.matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -1041,9 +1123,11 @@ import { bundledIdleSprites } from './idle-sprites';
     for(const [type,id] of [['home','homeScreen'],['collection','collectionScreen'],['codex','codexScreen'],['raid','raidScreen'],['formation','formationScreen'],['battle','battleScreen']])$(id).classList.toggle('hidden',type!==next);
     $('turnBadge').classList.toggle('hidden',next!=='battle');$('backToParty').classList.toggle('hidden',next!=='battle');$('toHome').classList.toggle('hidden',next==='home');
     $('backToParty').textContent=trainingHeroId?'← 마법 소녀':'← 편성 화면';
-    if(next==='formation'){
-      const encounter=raidRoute&&raidBosses[raidRoute.index]?.encounters[raidRoute.difficulty];
-      $('formationRaid').textContent=encounter&&raidRoute?`${encounter.name} · ${raidRoute.difficulty}`:'';
+    document.body.classList.toggle('night',nightScreens.includes(next));
+    paintCity();
+    if(next==='home')renderHome();
+    else if(next==='formation'){
+      renderFormationFoe();
       renderFormation();
     }else if(next==='collection')renderCollection();
     else if(next==='codex')renderCodex();
@@ -1469,8 +1553,8 @@ import { bundledIdleSprites } from './idle-sprites';
     if(screen==='collection'){const detail=target.closest<HTMLElement>('[data-detail]');if(detail)showCharacterDetail(detail.dataset.detail!);return;}
     if(screen==='home'||screen==='raid'||screen==='codex')return;
     if(screen==='formation'){
-      const move=target.closest<HTMLElement>('[data-move]');
-      if(move){const idx=partyIds.indexOf(move.dataset.move!);const other=idx+(move.dataset.direction==='up'?-1:1);if(idx>=0&&other>=0&&other<partyIds.length){[partyIds[idx],partyIds[other]]=[partyIds[other],partyIds[idx]];renderFormation();}return;}
+      const member=target.closest<HTMLElement>('[data-member]');
+      if(member){formationFocus=member.dataset.member!;renderFormation();memberButton(formationFocus)?.focus();return;}
       const pick=target.closest<HTMLElement>('[data-party]');
       if(pick){
         if(fixedParty())return;
@@ -1483,8 +1567,10 @@ import { bundledIdleSprites } from './idle-sprites';
           if(partyError)return toast(partyError);
           if(!canDeploy(id))return;
           partyIds.push(id);
+          formationFocus=id;
         }
         renderFormation();
+        $('partyPicker').querySelector<HTMLElement>(`[data-party="${id}"]`)?.focus({preventScroll:true});
         return;
       }
       return;
@@ -1636,6 +1722,58 @@ import { bundledIdleSprites } from './idle-sprites';
   $('openCollection').addEventListener('click',()=>showScreen('collection'));
   $('openFormation').addEventListener('click',()=>showScreen('raid'));
   $('formationToRaid').addEventListener('click',()=>showScreen('raid'));
+  $('raidToHome').addEventListener('click',()=>showScreen('home'));
+  $('homeSwap').addEventListener('click',()=>renderHome(true));
+  $('raidDial').innerHTML=raidDialMarkup();
+  // Pointer events make the same gesture work with a mouse and by touch. A press without movement stays a click.
+  let memberDrag:{id:string;pointer:number;x:number;moving:boolean;over:string}|null=null;
+  const endMemberDrag=()=>{
+    memberDrag=null;
+    for(const el of Array.from($('partyOrder').querySelectorAll<HTMLElement>('.line-unit'))){el.classList.remove('dragging','over');el.style.translate='';}
+  };
+  $('partyOrder').addEventListener('pointerdown',ev=>{
+    const unit=(ev.target as HTMLElement).closest<HTMLElement>('[data-member]');
+    if(unit&&ev.button===0&&ev.isPrimary)memberDrag={id:unit.dataset.member!,pointer:ev.pointerId,x:ev.clientX,moving:false,over:''};
+  });
+  $('partyOrder').addEventListener('pointermove',ev=>{
+    if(memberDrag?.pointer!==ev.pointerId)return;
+    const shift=ev.clientX-memberDrag.x;
+    const unit=memberButton(memberDrag.id);
+    if(!unit)return endMemberDrag();
+    if(!memberDrag.moving){
+      if(Math.abs(shift)<8)return;
+      memberDrag.moving=true;
+      $('partyOrder').setPointerCapture(ev.pointerId);
+      unit.classList.add('dragging');
+    }
+    unit.style.translate=`${shift}px`;
+    memberDrag.over='';
+    for(const el of Array.from($('partyOrder').querySelectorAll<HTMLElement>('[data-member]'))){
+      const box=el.getBoundingClientRect();
+      const hit=el!==unit&&ev.clientX>=box.left&&ev.clientX<=box.right;
+      el.classList.toggle('over',hit);
+      if(hit)memberDrag.over=el.dataset.member!;
+    }
+  });
+  $('partyOrder').addEventListener('pointerup',ev=>{
+    if(memberDrag?.pointer!==ev.pointerId)return;
+    const {id,moving,over}=memberDrag;
+    endMemberDrag();
+    if(!moving||!over)return;
+    moveMember(id,partyIds.indexOf(over));
+    sound.play('card');
+  });
+  $('partyOrder').addEventListener('pointercancel',endMemberDrag);
+  $('partyOrder').addEventListener('keydown',ev=>{
+    const unit=(ev.target as HTMLElement).closest<HTMLElement>('[data-member]');
+    const step=ev.key==='ArrowLeft'?-1:ev.key==='ArrowRight'?1:0;
+    if(!unit||!step)return;
+    ev.preventDefault();
+    const id=unit.dataset.member!;
+    moveMember(id,partyIds.indexOf(id)+step);
+    memberButton(id)?.focus();
+  });
+  window.addEventListener('resize',paintCity);
   $('returnToRaid').addEventListener('click',()=>showScreen('raid'));
   $('chooseRaid').addEventListener('click',()=>{
     if(!campaign.isUnlocked(visibleRaidProgress(),bossIndex,difficulty)||
@@ -1684,6 +1822,7 @@ import { bundledIdleSprites } from './idle-sprites';
     saveRaidProgress();
     toast('모든 보스와 난이도를 개발용으로 개방했습니다.');
     if(screen==='raid')renderRaidSelection();
+    if(screen==='home'){const next=omenProgress().list.find(boss=>!boss.cleared);if(next)$('homeNextLevel').textContent='OMEN';}
   });
   $('homeSettings').addEventListener('click',()=>$('settingsPanel').classList.remove('hidden'));
   $('closeSettings').addEventListener('click',()=>$('settingsPanel').classList.add('hidden'));
