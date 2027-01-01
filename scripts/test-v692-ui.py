@@ -32,11 +32,10 @@ with sync_playwright() as p:
   assert page.locator('#collectionDetailTab .summon-group').count()==4
   c('[data-collection-tab="keywords"]')
   key=page.locator('.key-detail:has([data-report-keyword="DAMAGE_UP"])').first
-  key.locator('..').locator('summary').click()
   assert key.evaluate("k=>getComputedStyle(k).display==='block'&&k.innerText.includes('피해량 증가')")
   key.locator('[data-report-keyword="DAMAGE_UP"]').first.click()
   assert page.inner_text('#reportKeywordName')=='피해량 증가'
-  c('#closeCharacterDetail');c('#collectionBack');c('#openFormation');enter()
+  c('#collectionBack');c('#openFormation');enter()
   c('#bossSprite');c('[data-report-tab=passives]')
   assert page.locator('#unitReportBody .passive-entry').count()==5
   c('[data-report-tab=summons]');assert page.locator('#unitReportBody .summon-group').count()==2

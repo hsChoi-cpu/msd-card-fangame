@@ -14,43 +14,43 @@ with sync_playwright() as p:
  c('#openCodex')
  assert levels()==['OMEN','CALAMITY'],levels()
  assert page.get_attribute('[data-codex-difficulty="OMEN"]','aria-pressed')=='true'
- names=page.locator('#codexGrid strong').all_inner_texts()
- assert names==['아바돈','에덴','아브락사스','량아 레하'],names
+ names=page.locator('button.poster strong').all_inner_texts()
+ assert names==['아바돈','에덴','아브락사스','량아 레하'] and page.locator('.poster.blank').count()==8,names
  bosses=page.evaluate('''()=>RaidCampaign.bosses.map(b=>b&&{name:b.name,hp:b.encounters.OMEN.maxHp,speed:b.encounters.OMEN.speed.join('~'),
    moves:b.encounters.OMEN.moves.map(m=>m.name),passives:b.encounters.OMEN.passives.map(m=>m.name)}).filter(Boolean)''')
  for i,b in enumerate(bosses):
   c(f'[data-codex-boss="{i}"]')
-  assert page.inner_text('#characterDetailTitle')==b['name']
-  stats=page.inner_text('#characterDetailContent .detail-stats')
+  # An uncleared boss is a silhouette, but its name and data stay readable.
+  assert page.inner_text('#codexBossName')==b['name'] and page.locator('.codex-photo .masked').count()==1
+  stats=page.inner_text('.codex-facts')
   assert f"체력 {b['hp']}" in stats and f"속도 {b['speed']}" in stats,stats
-  art=page.locator('#characterDetailContent .detail-portrait img')
-  art.evaluate('img=>img.decode()')
-  assert page.locator('#collectionDetailTab .detail-card').count()==len(b['moves'])
-  c('[data-collection-tab="passives"]')
-  assert page.locator('#collectionDetailTab .passive-entry > strong').all_inner_texts()==b['passives']
-  c('[data-collection-tab="deck"]')
-  assert page.locator('#collectionDetailTab .detail-card > span').all_inner_texts()==b['moves']
-  page.locator('#collectionDetailTab [data-report-keyword]').first.click()
+  page.locator('.codex-photo img').evaluate('img=>img.decode()')
+  c('#codexDetail [data-collection-tab="passives"]')
+  assert page.locator('#codexDetailTab .passive-entry > strong').all_inner_texts()==b['passives']
+  c('#codexDetail [data-collection-tab="deck"]')
+  assert page.locator('#codexDetailTab .boss-card > strong').all_inner_texts()==b['moves']
+  page.locator('#codexDetailTab [data-report-keyword]').first.click()
   assert page.is_visible('#reportKeywordPopover')
-  c('[data-collection-tab="keywords"]')
-  assert page.locator('#collectionDetailTab details').count()
-  summons=page.locator('[data-collection-tab="summons"]')
-  assert summons.is_enabled()==(b['name']=='아브락사스')
-  if summons.is_enabled():
-   summons.click();assert '잔향' in page.inner_text('#collectionDetailTab')
-  c('#closeCharacterDetail')
+  page.keyboard.press('Escape');assert not page.is_visible('#reportKeywordPopover')
+  c('#codexDetail [data-collection-tab="keywords"]')
+  assert page.locator('#codexDetailTab .key-entry').count()
+  summons=page.locator('#codexDetail [data-collection-tab="summons"]')
+  assert summons.count()==(b['name']=='아브락사스')
+  if summons.count():
+   summons.click();assert '잔향' in page.inner_text('#codexDetailTab')
  c('[data-codex-difficulty="CALAMITY"]')
- assert page.locator('[data-codex-boss]').count()==0 and '준비 중' in page.inner_text('#codexGrid')
- # The hero archive shares the detail panel and must not show boss data afterwards.
- c('#codexBack');c('#openCollection');c('[data-detail="zeta"]');c('[data-collection-tab="deck"]')
+ assert page.locator('#codexDetailTab').count()==0 and '준비 중' in page.inner_text('#codexDetail')
+ c('#codexBack');c('#openCollection');c('[data-detail="zeta"]')
  assert '마력탄' in page.inner_text('#collectionDetailTab')
- c('#closeCharacterDetail')
  # Clear state is shown, and the hidden difficulty appears only after it unlocks.
  for save,shown in [('{regularClears:1}',False),('{regularClears:24}',False),('{regularClears:24,announcedClears:24}',True)]:
   page.evaluate(f"()=>localStorage.setItem('{KEY}',JSON.stringify({save}))");page.reload();c('#openCodex')
   assert ('OBLIVION' in levels())==shown,(save,levels())
-  assert '클리어'==page.locator('[data-codex-boss="0"] .collection-tile-foot span').inner_text()
-  if save=='{regularClears:1}':assert page.locator('[data-codex-boss="1"] .collection-tile-foot span').inner_text()=='미클리어'
+  first,second=(page.locator(f'[data-codex-boss="{i}"]') for i in (0,1))
+  assert first.locator('.codex-stamp').count()==1 and first.locator('.masked').count()==0
+  if save=='{regularClears:1}':
+   assert second.locator('.codex-stamp').count()==0 and second.locator('.masked').count()==1
+   c('[data-codex-difficulty="CALAMITY"]');assert page.locator('.codex-stamp').count()==0 and first.locator('.masked').count()==0
  for width in [1920,1280,390]:
   page.set_viewport_size({'width':width,'height':800})
   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width

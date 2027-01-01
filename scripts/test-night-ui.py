@@ -40,8 +40,8 @@ with sync_playwright() as p:
  assert page.locator('[data-difficulty]').count()==2
  page.click('[data-raid-boss="1"]')
  assert page.is_disabled('#chooseRaid') and 'CALAMITY' in page.inner_text('#raidNotice') and page.locator('#raidArt.locked').count()==1
- page.click('#raidToHome');page.click('#openCodex');assert page.is_visible('.masthead');page.click('#codexBack')
- page.click('#openCollection');page.click('#toHome');assert page.is_visible('#homeScreen')
+ page.click('#raidToHome');page.click('#openCodex');assert not page.is_visible('.masthead');page.click('#codexBack')
+ page.click('#openCollection');page.click('#collectionBack');assert page.is_visible('#homeScreen')
  page.close()
 
  # 2 degrees for each clear, ending at the top, where OBLIVION opens.
@@ -102,7 +102,7 @@ with sync_playwright() as p:
   page.click('#openFormation')
   for boss in range(4):
    page.click(f'[data-raid-boss="{boss}"]');page.wait_for_function(ready)
-   problems+=[(tag,'raid%d'%boss,x) for x in clear(page,['.raid-ring','.raid-panel','.night-top','#chooseRaid'],[['.raid-ring','.raid-panel'],['.night-top','[data-raid-boss="10"]'],['.raid-panel h3','#raidDifficulties']])]
+   problems+=[(tag,'raid%d'%boss,x) for x in clear(page,['.raid-ring','.raid-panel','#raidScreen .night-top','#chooseRaid'],[['.raid-ring','.raid-panel'],['#raidScreen .night-top','[data-raid-boss="10"]'],['.raid-panel h3','#raidDifficulties']])]
    if size[0] in(1440,1024):shot(page,f'n-raid{boss}-'+tag)
    page.click('[data-difficulty="OMEN"]');page.click('#chooseRaid');page.wait_for_function(ready)
    problems+=[(tag,'form%d'%boss,x) for x in clear(page,['.formation-dock','.formation-raid','.party-line','#applyParty','#formationScreen .night-top'],[['.formation-dock','.order-copy'],['#formationScreen .night-top','.formation-raid'],['.line-unit:last-child .order-copy','.formation-foe .night-art']])]

@@ -39,7 +39,6 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
   const sound=createSoundBoard(soundSettings);
   let raidAnnouncement='';
   const originalHeroes=HEROES as PlayableHero[];
-  const collectionRoster=originalHeroes;
   const city=(window as any).City;
   const isOwned=(id:string)=>campaign.isHeroUnlocked(raidProgress,id);
   const canTrain=(id:string)=>isOwned(id)||(['ts','skadi','reaper','quixote','pavel','ousia','noctua','montre'].includes(id)&&raidProgress.developerUnlock===true);
@@ -321,15 +320,6 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
       ? cards.map(card=>{const sealed=unit&&game.passiveSealed(unit,card);return `<div class="passive-entry${sealed?' sealed-passive':''}"><strong>${esc(card.name)}</strong>${sealed?'<span class="passive-seal-label">붉은 사슬 · 봉인</span>':''}${statusOf(card,unit)}${effectDescription(card.description,'효과 설명 없음',linkKeywords,card)}${flavorMarkup(card.flavor)}${sealed?sealChains:''}</div>`;}).join('')
       : '<p>등록된 패시브가 없습니다.</p>';
   }
-  // Optional roster portrait: the actual artwork is supplied later.
-  // For a playable hero, set hero.portrait = "assets/characters/example.png".
-  function portraitMarkup(hero:any, fallback:string):string{
-    const portrait=unitImage(hero?.portrait);
-    const path=portrait||unitImage(bundledIdleSprites[hero?.id]);
-    if(path)
-      return `<img class="character-portrait-img ${portrait?'':'sprite-portrait'}" src="${esc(path)}" alt="${esc(hero.name)}" loading="lazy"/>`;
-    return `<span class="portrait-symbol">${fallback}</span><span class="collection-art-hint">이미지 준비 중</span>`;
-  }
   const unitDialog=document.getElementById('battleUnitDetail') as HTMLDialogElement;
   const reportBody=$('unitReportBody');
   let inspectedUnit:Combatant|null=null;
@@ -454,7 +444,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     lines.forEach((line,i)=>{const m=line.match(/^-\s*(\d+)(?:,\s*\d+)?\s*:/);if(m&&val>=Number(m[1]))stage=i;});
     const html=(links?linked(info.tooltip,id):esc(info.tooltip)).split('\n');
     if(id==='HYPNOSIS'&&val===10)html.unshift('<mark>다음 턴 정신 지배 예정</mark>');
-    if(id==='CANVAS')html.push('현재 칠해진 색',...[0,1,2].map(j=>swatch(!$('characterDetailPanel').classList.contains('hidden')?undefined:(inspectedUnit?.canvas??game?.getUnit('ousia')?.canvas)?.[j],true)));
+    if(id==='CANVAS')html.push('현재 칠해진 색',...[0,1,2].map(j=>swatch(screen!=='battle'?undefined:(inspectedUnit?.canvas??game?.getUnit('ousia')?.canvas)?.[j],true)));
     return html.map((line,i)=>i===stage?'<mark>'+line+'</mark>':line).join('\n');
   }
   function summonDetail(d:any,unit?:Combatant){
@@ -469,6 +459,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     <section class="summon-group"><h3>사용 카드</h3>${cards}</section></article>`;
   }
   const bossKey=(name:string):string=>({'량아 레하':'reha','아브락사스':'abra','에덴':'eden','아바돈':'abaddon'}[name]||'none');
+  const uniqueKeywords=(id:string)=>order.filter(k=>unique(k)&&(city.heroes.find(h=>h.id===id)?.keywords.includes(k)||k.startsWith(id.toUpperCase()+'_')||(id==='reha'&&k in reha.limits)||(id==='abra'&&['IDEAL','FLIGHT'].includes(k))));
   function extras(container:HTMLElement,tab:string,u:any,live:boolean){
     const id=u.id==='boss'?bossKey(u.name):u.id;
     if(tab==='gallery'&&id==='ousia'){container.innerHTML=gallery(live?u:null);return true}
@@ -477,7 +468,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
       container.innerHTML=list.map((d,i)=>`<details ${i===0?'open':''}><summary>${d.name}</summary>${summonDetail(d)}</details>`).join('');return true;
     }
     if(tab!=='keywords')return false;
-    const keys=order.filter(k=>unique(k)&&(city.heroes.find(h=>h.id===id)?.keywords.includes(k)||k.startsWith(id.toUpperCase()+'_')||(id==='reha'&&k in reha.limits)||(id==='abra'&&['IDEAL','FLIGHT'].includes(k))));
+    const keys=uniqueKeywords(id);
     container.innerHTML=keys.map(k=>{
       const info=reportKeywords.get(k),val=live?game.kw(u,k):undefined;
       const external=live?game.units().filter(a=>a!==u&&a.hp>0&&a.keywords[k]?.sourceId===u.id).map(a=>a.name+' '+a.keywords[k].potency):[];
@@ -487,11 +478,14 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
   const chains=[
     ['skadi-close','skadi-long','skadi-pierce'],['skadi-ready','skadi-return'],['veronica-pass','veronica-recall']
   ];
+  function cardKind(c:CardDefinition):string {
+    const chain=chains.find(z=>z.includes(c.id));
+    return c.id==='union-small'?'패시브 전용 카드':c.seconds!==undefined&&c.id!=='montre-go'?'시간 정지 전용 카드':chain?.indexOf(c.id)>0?'변환 카드':HEROES.some(h=>h.generatedCards?.some(z=>z.id===c.id))?'생성 카드':'기본 카드';
+  }
   function origin(c:CardDefinition,detail=false){
     const chain=chains.find(z=>z.includes(c.id));
-    const kind=c.id==='union-small'?'패시브 전용 카드':c.seconds!==undefined&&c.id!=='montre-go'?'시간 정지 전용 카드':chain?.indexOf(c.id)>0?'변환 카드':HEROES.some(h=>h.generatedCards?.some(z=>z.id===c.id))?'생성 카드':'기본 카드';
     const relation=chain&&detail?'<div class="relation">'+chain.map(id=>reference('c:'+id,objects.get('c:'+id).name)).join(chain.length===3?' → ':' ↔ ')+'<br>'+({'skadi-close':'저격 자세 진입 → 조준 3 이상','skadi-ready':'저격 자세 보유 여부에 따라 변경','veronica-pass':'다른 아군이 황금의 방패 보유 시 회수로 변경'})[chain[0]]+'</div>':'';
-    return '<small class="kind">'+kind+'</small>'+relation;
+    return '<small class="kind">'+cardKind(c)+'</small>'+relation;
   }
   function statusOf(c:any,u:any){
     if(!u)return '';
@@ -731,10 +725,12 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
   unitDialog.addEventListener('scroll',ev=>{
     if(ev.target!==keywordPopover)positionKeywordPopover();
   },true);
-  $('characterDetailPanel').addEventListener('scroll',positionKeywordPopover,true);
-  $('characterDetailPanel').addEventListener('keydown',ev=>{
-    if(ev.key==='Escape'&&keywordAnchor){ev.preventDefault();closeKeywordPopover(true);}
-  });
+  for(const id of ['collectionScreen','codexScreen']){
+    $(id).addEventListener('scroll',ev=>{if(ev.target!==keywordPopover)positionKeywordPopover();},true);
+    $(id).addEventListener('keydown',ev=>{
+      if(ev.key==='Escape'&&keywordAnchor){ev.preventDefault();closeKeywordPopover(true);}
+    });
+  }
   window.addEventListener('resize',positionKeywordPopover);
   window.visualViewport?.addEventListener('resize',positionKeywordPopover);
   window.visualViewport?.addEventListener('scroll',positionKeywordPopover);
@@ -751,128 +747,162 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
       if(card)showReportCard(card);
     });
   }
+  // A short line in the character's own words, taken from the registered flavor text.
+  const voiceLine=(cards:readonly CardDefinition[])=>cards.map(card=>card.flavor?.trim()).find(line=>line&&line.length<90)??'';
+  const archiveTabs=(tabs:readonly (readonly [string,string])[],active:string,target:string)=>
+    `<nav class="archive-tabs">${tabs.map(([id,name])=>`<button type="button" data-collection-tab="${id}" aria-pressed="${id===active}" aria-controls="${target}">${name}</button>`).join('')}</nav>`;
+  const keywordEntries=(keys:readonly string[])=>keys.map(k=>{
+    const info=reportKeywords.get(k);
+    return `<div class="key-entry" data-key="${esc(k)}"><img src="${imageFor(k)}" alt=""><div><h4>${esc(info.name)}<small>최대 ${maxFor(k)}</small></h4><div class="effect-copy key-detail">${keywordBody(k,undefined,true)}</div>${flavorMarkup(info.flavor)}</div></div>`;
+  }).join('');
+
+  // The report's tabs, with summon art cropped to the drawn area.
+  function archiveExtras(section:HTMLElement,tab:string,unit:any):boolean {
+    if(!extras(section,tab,unit,false))return false;
+    for(const img of Array.from(section.querySelectorAll<HTMLImageElement>('img.unit-art')))img.outerHTML=`<span class="summon-art">${artMarkup(esc(img.getAttribute('src')!))}</span>`;
+    return true;
+  }
+
+  let collectionHeroId='';
+  let collectionTab='deck';
+  let collectionCardId='';
+  let collectionOwned='all';
+  const collectionHero=()=>originalHeroes.find(hero=>hero.id===collectionHeroId)!;
+  const collectionCards=(hero:PlayableHero)=>cardGroups(hero.deck,hero.generatedCards);
   function renderCollection(){
+    if(!collectionHero())collectionHeroId=(originalHeroes.find(hero=>isOwned(hero.id))??originalHeroes[0]).id;
+    renderCollectionList();
+    renderCollectionHero();
+  }
+  function renderCollectionList():void {
     const search=($('characterSearch') as HTMLInputElement).value.trim().toLocaleLowerCase();
-    const owned=($('ownershipFilter') as HTMLSelectElement).value;
     const key=($('keywordFilter') as HTMLSelectElement).value;
-    const visible=collectionRoster.filter((h:any)=>
+    const visible=originalHeroes.filter((h:any)=>
       (!search||h.name.toLocaleLowerCase().includes(search)) &&
-      (owned==='all'||(owned==='owned'?isOwned(h.id):!isOwned(h.id))) &&
+      (collectionOwned==='all'||(collectionOwned==='owned')===isOwned(h.id)) &&
       (key==='all'||abilityKeywords(h).includes(key))
     );
-    $('collectionCount').textContent=`검색 결과 ${visible.length}명 / 전체 ${originalHeroes.length}명`;
-    $('unlockProgress').textContent=`보유 캐릭터 ${originalHeroes.filter(hero=>isOwned(hero.id)).length} / ${originalHeroes.length}명`;
-    $('collectionGrid').innerHTML=visible.map((h:any)=>`<button type="button" class="collection-tile ${isOwned(h.id)?'owned':'locked'}" data-detail="${esc(h.id)}" aria-label="${esc(h.name)} 상세 정보"><div class="collection-art">${portraitMarkup(h,isOwned(h.id)?esc(h.symbol||'◈'):'🔒')}</div><div class="collection-tile-foot"><strong>${esc(h.name)}</strong><span>${isOwned(h.id)?'보유':'미보유'}</span></div></button>`).join('')||'<p class="muted collection-empty">일치하는 캐릭터가 없습니다.</p>';
+    for(const button of Array.from($('ownershipFilter').querySelectorAll<HTMLElement>('[data-owned]')))button.setAttribute('aria-pressed',String(button.dataset.owned===collectionOwned));
+    $('unlockProgress').textContent=`보유 ${originalHeroes.filter(hero=>isOwned(hero.id)).length} / ${originalHeroes.length}명`;
+    $('collectionGrid').innerHTML=visible.map(h=>{
+      const owned=isOwned(h.id);
+      return `<button type="button" class="hero-tile ${owned?'owned':'locked'}" data-detail="${esc(h.id)}" style="--tone:${keywordColor(h.color)}" aria-pressed="${h.id===collectionHeroId}" aria-label="${esc(h.name)}, ${owned?'보유':'미보유'}">${spriteArt(h.id)}<span>${esc(h.name)}</span></button>`;
+    }).join('')||'<p class="hero-none">조건에 맞는 캐릭터가 없습니다.<button type="button" id="clearFilters">필터 초기화</button></p>';
   }
-  let collectionDetailHero:PlayableHero|undefined;
-  let codexDetailBoss:BossEncounter|undefined;
+  function renderCollectionHero():void {
+    const hero=collectionHero(),owned=isOwned(hero.id);
+    $('collectionScreen').style.setProperty('--tone',keywordColor(hero.color)||'#f0c879');
+    $('collectionArt').innerHTML=spriteArt(hero.id);
+    const source=raidBosses.find(boss=>boss?.encounters.OMEN?.fixedParty?.includes(hero.id));
+    const line=voiceLine([...passiveList(PASSIVES[hero.id]),...hero.deck]);
+    const together=([['duo',['skadi','reaper']],['trio',['quixote','pavel','ousia']]] as [string,string[]][]).filter(([,ids])=>ids.includes(hero.id)&&ids.every(canTrain));
+    const names=(ids:string[])=>ids.map(id=>originalHeroes.find(h=>h.id===id)!.name).join(' + ');
+    $('collectionPlate').innerHTML=`<h3>${esc(hero.name)}${hero.realName?`<i>${esc(hero.realName)}</i>`:''}<small class="${owned?'':'locked'}">${owned?'보유':'미보유'}</small></h3>
+      ${hero.role?`<p class="hero-role">${esc(hero.role)}</p>`:''}${line?`<p class="hero-line">${esc(line)}</p>`:''}
+      <div class="hero-train">${canTrain(hero.id)?`<button type="button" data-train="${esc(hero.id)}">훈련${owned?'':' · 개발용'}</button>`
+        :`<button type="button" disabled>${source?`${esc(source.name)} OMEN 클리어 시 해금`:'미보유'}</button>`}${together.map(([kind,ids])=>`<button type="button" data-train="${kind}">동반 훈련 · ${esc(names(ids))}</button>`).join('')}</div>`;
+    const tabs=[['deck','덱'],['passives','패시브'],['keywords','키워드'],...(related[hero.id]?[['summons','소환물']]:[]),...(hero.id==='ousia'?[['gallery','갤러리']]:[])] as [string,string][];
+    if(!tabs.some(([id])=>id===collectionTab))collectionTab='deck';
+    $('collectionDetail').innerHTML=`<dl class="hero-stats">${[['체력',hero.maxHp],['최대 마력',hero.maxMana],['턴 종료 마력 회복',hero.id==='reaper'?'X':'+'+hero.manaRegen],['속도',hero.speed.join('~')]].map(([name,value])=>`<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>
+      ${archiveTabs(tabs,collectionTab,'collectionDetailTab')}<div class="archive-main"><div id="collectionDetailTab" class="archive-body" tabindex="-1"></div><div id="collectionCard" class="deck-reading" aria-live="polite"></div></div>`;
+    renderCollectionTab(collectionTab);
+  }
+  const deckCard=({card,count}:{card:CardDefinition;count:number})=>{
+    const random=!!card.randomCast,power=random?'?':card.type==='SPECIAL'&&!card.power?'':card.power;
+    const cost=random?'?':card.seconds??card.manaCost??0;
+    return `<button type="button" class="deck-card" data-type="${card.type}" data-deck-card="${esc(card.id)}" aria-pressed="${card.id===collectionCardId}">${power===''?'':`<b class="deck-power" title="위력">${power}</b>`}<b class="deck-cost${card.seconds!==undefined?' seconds':''}" title="${card.seconds!==undefined?'초침':'마력'}">${cost}</b><span class="deck-art">${slotIllustration(card)}</span><strong>${esc(card.name)}</strong><small>${cardTypeLabel(card)}</small>${count>1?`<em>×${count}</em>`:''}</button>`;
+  };
+  function renderCollectionTab(tab:string):void {
+    closeKeywordPopover();
+    collectionTab=tab;
+    const hero=collectionHero(),section=$('collectionDetailTab');
+    $('collectionDetail').querySelectorAll<HTMLElement>('[data-collection-tab]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.collectionTab===tab)));
+    $('collectionCard').classList.toggle('hidden',tab!=='deck');
+    section.scrollTop=0;
+    if(tab==='passives'){section.innerHTML=passiveDescriptions(PASSIVES[hero.id],true);return;}
+    if(tab==='keywords'){
+      const own=uniqueKeywords(hero.id),shared=abilityKeywords(hero).filter(k=>!own.includes(k)&&reportKeywords.has(k));
+      section.innerHTML=keywordEntries(own)+(shared.length?`<h4 class="archive-sub">${own.length?'함께 쓰는 키워드':'사용 키워드'}</h4><div class="key-chips">${shared.map(k=>`<button type="button" class="key-chip" data-report-keyword="${esc(k)}">${imageFor(k)?`<img src="${imageFor(k)}" alt="">`:''}${esc(reportKeywords.get(k).name)}</button>`).join('')}</div>`:'');
+      return;
+    }
+    if(archiveExtras(section,tab,hero))return;
+    const cards=collectionCards(hero);
+    if(!cards.some(({card})=>card.id===collectionCardId))collectionCardId=cards[0].card.id;
+    const extra=new Map<string,typeof cards>();
+    for(const item of cards)if(!item.count){
+      const kind=hero.id==='ousia'?'작품 · 생성 카드':cardKind(item.card);
+      extra.set(kind,[...(extra.get(kind)??[]),item]);
+    }
+    section.innerHTML=`<div class="deck-grid">${cards.filter(item=>item.count).map(deckCard).join('')}</div>`+
+      [...extra].map(([kind,items])=>`<h4 class="archive-sub">${kind}</h4><div class="deck-grid">${items.map(deckCard).join('')}</div>`).join('');
+    showCollectionCard(collectionCardId);
+  }
+  function showCollectionCard(id:string):void {
+    const item=collectionCards(collectionHero()).find(({card})=>card.id===id);
+    if(!item)return;
+    const {card,count}=item;
+    closeKeywordPopover();
+    collectionCardId=id;
+    $('collectionDetailTab').querySelectorAll<HTMLElement>('[data-deck-card]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.deckCard===id)));
+    $('collectionCard').innerHTML=`<h4>${esc(card.name)}<small>${baseCardStats(card)}${count?` · ${count}장`:''}</small></h4>${origin(card,true)}${effectDescription(card.description,'효과 없음',true,card)}${flavorMarkup(card.flavor)}`;
+    $('collectionCard').scrollTop=0;
+  }
+
+  let codexBoss=0;
+  let codexTab='passives';
   let codexDifficulty:RaidDifficulty='OMEN';
-  function clearDetail():void {
-    collectionDetailHero=undefined;
-    codexDetailBoss=undefined;
-  }
   // Like the raid screen, the codex reveals OBLIVION only once it is unlocked.
   function codexLevels():readonly RaidDifficulty[] {
     return raidDifficulties.filter(level=>level!=='OBLIVION'||campaign.isUnlocked(visibleRaidProgress(),0,level));
-  }
-  function bossPortrait(index:number,encounter:BossEncounter):string {
-    return portraitMarkup({name:encounter.name,portrait:encounter.portrait||encounter.sprite||raidBosses[index]?.portrait||bundledIdleSprites[`raid-${index+1}`]},esc(encounter.symbol||'◈'));
   }
   function renderCodex():void {
     const levels=codexLevels();
     if(!levels.includes(codexDifficulty))codexDifficulty='OMEN';
     $('codexDifficulties').innerHTML=levels.map(level=>
-      `<button type="button" class="ghost" data-codex-difficulty="${level}" aria-pressed="${level===codexDifficulty}">${level}</button>`).join('');
+      `<button type="button" data-codex-difficulty="${level}" aria-pressed="${level===codexDifficulty}">${level}</button>`).join('');
     const progress=visibleRaidProgress();
-    const visible=raidBosses.flatMap((entry,index)=>{
-      const encounter=entry?.encounters[codexDifficulty];
-      return encounter?[{index,encounter}]:[];
-    });
-    $('codexCount').textContent=`${codexDifficulty} · 등록된 보스 ${visible.length}명`;
-    $('codexGrid').innerHTML=visible.map(({index,encounter})=>{
-      const status=campaign.isCleared(progress,index,codexDifficulty)?'클리어':'미클리어';
-      return `<button type="button" class="collection-tile" data-codex-boss="${index}" aria-label="${esc(encounter.name)} ${codexDifficulty} 상세 정보, ${status}"><div class="collection-art">${bossPortrait(index,encounter)}</div><div class="collection-tile-foot"><strong>${esc(encounter.name)}</strong><span>${status}</span></div></button>`;
-    }).join('')||`<p class="muted collection-empty">${codexDifficulty} 난이도의 보스는 아직 준비 중입니다.</p>`;
+    const {list,cleared}=omenProgress();
+    $('codexCount').textContent=`OMEN 클리어 ${cleared} / ${list.length}`;
+    // The artwork stays a silhouette until the boss has been beaten once. Name and data are always readable.
+    const met=(index:number)=>raidDifficulties.some(level=>campaign.isCleared(progress,index,level));
+    const stamp=(index:number)=>campaign.isCleared(progress,index,codexDifficulty)?'<span class="codex-stamp">클리어</span>':'';
+    $('codexGrid').innerHTML=raidBosses.map((entry,index)=>{
+      const number=`<small>No. ${String(index+1).padStart(2,'0')}</small>`;
+      return entry
+        ?`<button type="button" class="poster" data-codex-boss="${index}" aria-pressed="${index===codexBoss}" aria-label="${esc(entry.name)}, ${codexDifficulty} ${stamp(index)?'클리어':'미클리어'}">${number}<span class="poster-art${met(index)?'':' masked'}">${bossArt(index)}</span><strong>${esc(entry.name)}</strong>${stamp(index)}</button>`
+        :`<div class="poster blank">${number}<span class="poster-art">?</span><strong>미확인</strong></div>`;
+    }).join('');
+    const entry=raidBosses[codexBoss]!,boss=entry.encounters[codexDifficulty];
+    const line=boss?voiceLine(passiveList(boss.passives)):'';
+    const party=boss?.fixedParty?.map(id=>originalHeroes.find(hero=>hero.id===id)?.name??id).join(', ');
+    const tabs=[['passives','패시브'],['deck','사용 카드'],['keywords','키워드'],...(related[bossKey(entry.name)]?[['summons','소환물']]:[])] as [string,string][];
+    if(!tabs.some(([id])=>id===codexTab))codexTab='passives';
+    $('codexDetail').innerHTML=`<div class="codex-photo" data-boss="${codexBoss}"><span class="poster-art${met(codexBoss)?'':' masked'}">${bossArt(codexBoss)}</span><b>No. ${String(codexBoss+1).padStart(2,'0')}</b>${stamp(codexBoss)}</div>
+      <header><h3 id="codexBossName">${esc(boss?.name??entry.name)}</h3>${line?`<p>${esc(line)}</p>`:''}${boss?`<div class="codex-facts"><span>체력 <b>${boss.maxHp}</b></span><span>속도 <b>${boss.speed.join('~')}</b></span><span>출전 인원 <b>${campaign.partyLimit(codexBoss,codexDifficulty)}</b></span>${party?`<span class="wide">고정 편성 <b>${esc(party)}</b></span>`:''}</div>`:''}</header>
+      <div class="codex-text">${boss?`${archiveTabs(tabs,codexTab,'codexDetailTab')}<div id="codexDetailTab" class="archive-body" tabindex="-1"></div>`:`<p class="codex-pending"><b>${codexDifficulty}</b>아직 준비 중인 난이도입니다.</p>`}</div>`;
+    renderCodexTab(codexTab);
   }
-  function renderBossDetailTab(section:HTMLElement,tab:string,boss:BossEncounter):void {
-    if(tab==='passives'){section.innerHTML=passiveDescriptions(boss.passives,true);return;}
-    if(extras(section,tab,{id:'boss',name:boss.name},false))return;
-    section.innerHTML=(tab==='summary'?`<h3>사용 카드 · ${boss.moves.length}종</h3>`:'')+`<div class="detail-deck">${boss.moves.map(card=>tab==='summary'
-      ?`<div class="detail-card"><span>${esc(card.name)}</span><small>${cardTypeLabel(card)}</small>${card.image?slotIllustration(card):''}</div>`
-      :`<div class="detail-card"><span>${esc(card.name)}</span><small>${baseCardStats(card,true)}</small>${effectDescription(card.description,'효과 없음',true,card)}${flavorMarkup(card.flavor)}</div>`).join('')}</div>`;
-  }
-  function renderCollectionDetailTab(tab:string):void {
-    if(!collectionDetailHero&&!codexDetailBoss)return;
+  function renderCodexTab(tab:string):void {
     closeKeywordPopover();
-    const section=$('collectionDetailTab');
-    $('characterDetailContent').querySelectorAll<HTMLButtonElement>('[data-collection-tab]').forEach(button=>{
-      button.setAttribute('aria-pressed',String(button.dataset.collectionTab===tab));
-    });
-    if(codexDetailBoss){renderBossDetailTab(section,tab,codexDetailBoss);return;}
-    const hero=collectionDetailHero!;
-    if(tab==='passives'){
-      section.innerHTML=passiveDescriptions(PASSIVES[hero.id],true);
-      return;
-    }
-    if(extras(section,tab,hero,false))return;
-    const cards=cardGroups(hero.deck,hero.id==='ousia'?[]:hero.generatedCards);
-    section.innerHTML=tab==='summary'
-      ? `<h3>고정 덱 · ${hero.deck.length}장</h3><div class="detail-deck">${cards.map(({card,count})=>
-          `<div class="detail-card"><span>${esc(card.name)} · ${count}장</span>${origin(card)}${card.image?slotIllustration(card):''}</div>`).join('')}</div>`
-      : `<div class="detail-deck">${cards.map(({card,count})=>
-          `<div class="detail-card"><span>${esc(card.name)} · ${count}장</span><small>${baseCardStats(card)}</small>${origin(card,true)}${effectDescription(card.description,'효과 없음',true,card)}${flavorMarkup(card.flavor)}</div>`).join('')}</div>`;
-  }
-  function detailTabs(label:string,summons:boolean,gallery=false):string {
-    return `<nav class="collection-detail-tabs" aria-label="${label}">
-        <button type="button" class="ghost" data-collection-tab="summary" aria-controls="collectionDetailTab">요약</button>
-        <button type="button" class="ghost" data-collection-tab="passives" aria-controls="collectionDetailTab">패시브</button>
-        <button type="button" class="ghost" data-collection-tab="deck" aria-controls="collectionDetailTab">덱</button>
-        <button class="ghost" data-collection-tab="keywords">키워드</button><button class="ghost" data-collection-tab="summons" ${summons?'':'disabled'}>소환물</button><button disabled>감정 고조</button>${gallery?'<button class="ghost" data-collection-tab="gallery">갤러리</button>':''}
-      </nav><section id="collectionDetailTab" class="detail-block"></section>`;
-  }
-  function showBossDetail(index:number):void {
-    const boss=raidBosses[index]?.encounters[codexDifficulty];
+    codexTab=tab;
+    const boss=raidBosses[codexBoss]?.encounters[codexDifficulty];
     if(!boss)return;
-    clearDetail();
-    codexDetailBoss=boss;
-    const party=boss.fixedParty?.map(id=>originalHeroes.find(hero=>hero.id===id)?.name??id).join(', ');
-    $('characterDetailTitle').textContent=boss.name;
-    $('characterDetailContent').innerHTML=`<div class="detail-head">
-      <div class="detail-portrait">${bossPortrait(index,boss)}</div>
-      <div><span class="pill">${codexDifficulty}</span> <span class="pill">${campaign.isCleared(visibleRaidProgress(),index,codexDifficulty)?'클리어':'미클리어'}</span><h3>${esc(boss.name)}</h3>
-        <div class="detail-stats"><span>체력 <b>${boss.maxHp}</b></span><span>속도 <b>${boss.speed[0]}~${boss.speed[1]}</b></span><span>출전 인원 <b>${campaign.partyLimit(index,codexDifficulty)}</b></span>${party?`<span>고정 편성 <b>${esc(party)}</b></span>`:''}</div>
-      </div></div>
-      ${detailTabs('보스 정보',!!related[bossKey(boss.name)])}`;
-    renderCollectionDetailTab('summary');
-    $('characterDetailPanel').classList.remove('hidden');
+    const section=$('codexDetailTab');
+    $('codexDetail').querySelectorAll<HTMLElement>('[data-collection-tab]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.collectionTab===tab)));
+    section.scrollTop=0;
+    if(tab==='passives')section.innerHTML=passiveDescriptions(boss.passives,true);
+    else if(tab==='keywords')section.innerHTML=keywordEntries(uniqueKeywords(bossKey(boss.name)))||'<p>등록된 고유 키워드가 없습니다.</p>';
+    else if(!archiveExtras(section,tab,{id:'boss',name:boss.name}))section.innerHTML=boss.moves.map(card=>
+      `<div class="passive-entry boss-card"><strong>${esc(card.name)}</strong><small>${baseCardStats(card,true)}</small>${effectDescription(card.description,'효과 없음',true,card)}${flavorMarkup(card.flavor)}</div>`).join('');
   }
-  function showCharacterDetail(id:string):void {
-    const hero=collectionRoster.find(item=>item.id===id);
-    if(!hero)return;
-    clearDetail();
-    collectionDetailHero=hero;
-    $('characterDetailTitle').textContent=hero.name;
-    $('characterDetailContent').innerHTML=`<div class="detail-head">
-      <div class="detail-portrait">${portraitMarkup(hero,esc(hero.symbol||'◈'))}</div>
-      <div><span class="pill">${isOwned(hero.id)?'보유':'미보유'}</span><h3>${esc(hero.name)}${hero.realName?` (${esc(hero.realName)})`:''}</h3><p>${esc(hero.role)}</p>
-        <div class="detail-stats"><span>체력 <b>${hero.maxHp}</b></span><span>최대 마력 <b>${hero.maxMana}</b></span><span>턴 종료 마력 회복 <b>${hero.id==='reaper'?'X':'+'+hero.manaRegen}</b></span><span>속도 <b>${hero.speed[0]}~${hero.speed[1]}</b></span></div>
-      </div></div>
-      ${detailTabs('캐릭터 정보',!!related[id],id==='ousia')}`;
-    renderCollectionDetailTab('summary');
-    $('characterDetailPanel').classList.remove('hidden');
-  }
-  $('characterDetailContent').addEventListener('click',event=>{
-    const tab=(event.target as HTMLElement).closest<HTMLButtonElement>('[data-collection-tab]');
-    if(tab)renderCollectionDetailTab(tab.dataset.collectionTab!);
-  });
   document.addEventListener('click',event=>{
     const target=event.target as HTMLElement;
-    const panel=$('characterDetailPanel');
-    const keyword=target.closest<HTMLButtonElement>('[data-report-keyword]');
-    if(keyword&&panel.contains(keyword)){
-      if(!panel.contains(keywordPopover))panel.append(keywordPopover);
+    const keyword=target.closest<HTMLButtonElement>('.archive-detail [data-report-keyword]');
+    const host=keyword?.closest<HTMLElement>('.screen');
+    if(keyword&&host){
+      if(keywordPopover.parentElement!==host)host.append(keywordPopover);
       showKeywordPopover(keyword);
-    }else if(panel.contains(keywordPopover)&&!keywordPopover.contains(target))closeKeywordPopover();
+    }else if(screen!=='battle'&&!keywordPopover.contains(target))closeKeywordPopover();
   });
   const overflow=document.createElement('div');
   overflow.className='token-list hidden';
@@ -882,7 +912,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     const el=ev.target as HTMLElement;
     if(keywordPopover.contains(el)){clearTimeout(hideTimer);return;}
     const token=el.closest<HTMLElement>('.token,[data-report-keyword]');
-    if(!token||token.closest('.unit-clipboard,#characterDetailContent')&&!token.matches('.token'))return;
+    if(!token||token.closest('.unit-clipboard,.archive-detail')&&!token.matches('.token'))return;
     clearTimeout(hideTimer);
     if(token.matches('.more')){
       closeKeywordPopover();
@@ -901,7 +931,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     hideTimer=window.setTimeout(()=>{
       if(overflow.matches(':hover')||keywordPopover.matches(':hover'))return;
       overflow.classList.add('hidden');
-      if(keywordAnchor&&!keywordAnchor.closest('.unit-clipboard,#characterDetailContent')&&!keywordAnchor.matches(':hover'))closeKeywordPopover();
+      if(keywordAnchor&&!keywordAnchor.closest('.unit-clipboard,.archive-detail')&&!keywordAnchor.matches(':hover'))closeKeywordPopover();
     },190);
   });
   document.addEventListener('click',ev=>{
@@ -914,8 +944,8 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
   }
   const spriteArt=(id:string)=>artMarkup(esc(unitImage(bundledIdleSprites[id])));
   const bossArt=(index:number)=>artMarkup(esc(unitImage(raidBosses[index]?.portrait)||unitImage(bundledIdleSprites[`raid-${index+1}`])));
-  // Main menu, boss selection and formation share one backdrop. Each cleared OMEN lights more of the city.
-  const nightScreens:readonly Screen[]=['home','raid','formation'];
+  // Every screen except the battle shares one backdrop. Each cleared OMEN lights more of the city.
+  const nightScreens:readonly Screen[]=['home','collection','codex','raid','formation'];
   function omenProgress() {
     const progress=visibleRaidProgress();
     const list=raidBosses.flatMap((entry,index)=>entry?.encounters.OMEN?[{index,name:entry.name,cleared:!!campaign.isCleared(progress,index,'OMEN')}]:[]);
@@ -924,7 +954,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
   function paintCity():void {
     if(!nightScreens.includes(screen))return;
     const {list,cleared}=omenProgress();
-    drawNightCity(document.getElementById('nightCity') as HTMLCanvasElement,cleared/Math.max(1,list.length),screen!=='raid');
+    drawNightCity(document.getElementById('nightCity') as HTMLCanvasElement,cleared/Math.max(1,list.length),screen==='home'||screen==='formation');
   }
   let homeHeroId='';
   function homeHeroes():PlayableHero[] {
@@ -940,7 +970,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     homeHeroId=hero.id;
     $('homeHero').innerHTML=spriteArt(hero.id);
     $('homeHeroName').textContent=hero.name;
-    $('homeHeroLine').textContent=[...(PASSIVES[hero.id]??[]),...hero.deck].map((card:CardDefinition)=>card.flavor?.trim()).find(line=>line&&line.length<90)??'';
+    $('homeHeroLine').textContent=voiceLine([...passiveList(PASSIVES[hero.id]),...hero.deck]);
     $('homeSwap').classList.toggle('hidden',heroes.length<2);
     const {list,cleared}=omenProgress();
     const next=list.find(boss=>!boss.cleared);
@@ -1110,6 +1140,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
       raidAnnouncement='';
     }
     if(next==='home'&&raidMusic().getAttribute('src'))raidMusic().pause();
+    closeKeywordPopover();
     if(next!=='battle'&&unitDialog.open)unitDialog.close();
     if(screen==='battle'&&next!=='battle'){
       stopPlayback();
@@ -1550,8 +1581,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
   });
   document.addEventListener('click',ev=>{
     const target=ev.target as HTMLElement;
-    if(screen==='collection'){const detail=target.closest<HTMLElement>('[data-detail]');if(detail)showCharacterDetail(detail.dataset.detail!);return;}
-    if(screen==='home'||screen==='raid'||screen==='codex')return;
+    if(['home','collection','raid','codex'].includes(screen))return;
     if(screen==='formation'){
       const member=target.closest<HTMLElement>('[data-member]');
       if(member){formationFocus=member.dataset.member!;renderFormation();memberButton(formationFocus)?.focus();return;}
@@ -1812,7 +1842,29 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
   });
   $('codexGrid').addEventListener('click',ev=>{
     const button=(ev.target as HTMLElement).closest<HTMLElement>('[data-codex-boss]');
-    if(button)showBossDetail(Number(button.dataset.codexBoss));
+    if(!button)return;
+    codexBoss=Number(button.dataset.codexBoss);
+    renderCodex();
+    $('codexGrid').querySelector<HTMLElement>(`[data-codex-boss="${codexBoss}"]`)?.focus();
+  });
+  $('codexDetail').addEventListener('click',ev=>{
+    const tab=(ev.target as HTMLElement).closest<HTMLElement>('[data-collection-tab]');
+    if(tab)renderCodexTab(tab.dataset.collectionTab!);
+  });
+  $('collectionGrid').addEventListener('click',ev=>{
+    const target=ev.target as HTMLElement,tile=target.closest<HTMLElement>('[data-detail]');
+    if(target.closest('#clearFilters')){clearCollectionFilters();renderCollectionList();$('characterSearch').focus();return;}
+    if(!tile)return;
+    collectionHeroId=tile.dataset.detail!;
+    collectionCardId='';
+    $('collectionGrid').querySelectorAll<HTMLElement>('[data-detail]').forEach(el=>el.setAttribute('aria-pressed',String(el===tile)));
+    renderCollectionHero();
+  });
+  $('collectionDetail').addEventListener('click',ev=>{
+    const target=ev.target as HTMLElement;
+    const tab=target.closest<HTMLElement>('[data-collection-tab]'),card=target.closest<HTMLElement>('[data-deck-card]');
+    if(tab)renderCollectionTab(tab.dataset.collectionTab!);
+    if(card)showCollectionCard(card.dataset.deckCard!);
   });
   $('collectionBack').addEventListener('click',()=>showScreen('home'));
   $('toHome').addEventListener('click',()=>showScreen('home'));
@@ -1850,17 +1902,22 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     if(button)sound.play(button.matches('[data-card]')?'card':'click');
   },true);
   document.addEventListener('drop',()=>sound.play('card'),true);
-  $('closeCharacterDetail').addEventListener('click',()=>{
-    closeKeywordPopover();
-    clearDetail();
-    $('characterDetailPanel').classList.add('hidden');
-  });
-  for(const overlay of ['settingsPanel','characterDetailPanel'])$(overlay).addEventListener('click',ev=>{if(ev.target===$(overlay))$(overlay).classList.add('hidden');});
-  document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!resetGameDataDialog.open){for(const overlay of ['settingsPanel','characterDetailPanel'])$(overlay).classList.add('hidden');}});
+  $('settingsPanel').addEventListener('click',ev=>{if(ev.target===$('settingsPanel'))$('settingsPanel').classList.add('hidden');});
+  document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!resetGameDataDialog.open)$('settingsPanel').classList.add('hidden');});
   const keywordList=Array.from(new Set(originalHeroes.flatMap((h:any)=>abilityKeywords(h)))).sort();
   $('keywordFilter').innerHTML='<option value="all">모든 키워드</option>'+keywordList.map(k=>`<option value="${esc(k)}">${esc(K[k]||k)}</option>`).join('');
-  for(const id of ['characterSearch','ownershipFilter','keywordFilter'])$(id).addEventListener('input',renderCollection);
-  $('clearFilters').addEventListener('click',()=>{($('characterSearch') as HTMLInputElement).value='';($('ownershipFilter') as HTMLSelectElement).value='all';($('keywordFilter') as HTMLSelectElement).value='all';renderCollection();});
+  for(const id of ['characterSearch','keywordFilter'])$(id).addEventListener('input',renderCollectionList);
+  $('ownershipFilter').addEventListener('click',ev=>{
+    const button=(ev.target as HTMLElement).closest<HTMLElement>('[data-owned]');
+    if(!button)return;
+    collectionOwned=button.dataset.owned!;
+    renderCollectionList();
+  });
+  function clearCollectionFilters():void {
+    ($('characterSearch') as HTMLInputElement).value='';
+    ($('keywordFilter') as HTMLSelectElement).value='all';
+    collectionOwned='all';
+  }
   $('applyParty').addEventListener('click',beginBattle);
   $('backToParty').addEventListener('click',()=>showScreen(trainingHeroId?'collection':'formation'));
   const restartDialog=$('restartDialog') as unknown as HTMLDialogElement;
@@ -1877,7 +1934,6 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     else beginBattle();
   });
 
-  const trainingDialog=$('trainingDialog') as unknown as HTMLDialogElement;
   const trainingCardDialog=$('trainingCardDialog') as unknown as HTMLDialogElement;
   const resetGameDataDialog=$('resetGameDataDialog') as unknown as HTMLDialogElement;
   const resetError=$('resetGameDataError');
@@ -1901,11 +1957,10 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
       return;
     }
     resetGameDataDialog.close();
-    for(const dialog of [restartDialog,trainingDialog,trainingCardDialog])if(dialog.open)dialog.close();
+    for(const dialog of [restartDialog,trainingCardDialog])if(dialog.open)dialog.close();
     closeKeywordPopover();
-    clearDetail();
-    codexDifficulty='OMEN';
-    $('characterDetailPanel').classList.add('hidden');
+    codexDifficulty='OMEN';codexBoss=0;codexTab='passives';
+    collectionHeroId='';collectionTab='deck';
     $('settingsPanel').classList.add('hidden');
     clearTimeout(revealTimer);
     revealTimer=undefined;
@@ -1924,36 +1979,20 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     ($('animationsToggle') as HTMLInputElement).checked=true;
     applySound({...defaultSound});
     document.documentElement.classList.remove('reduced-motion');
-    ($('characterSearch') as HTMLInputElement).value='';
-    ($('ownershipFilter') as HTMLSelectElement).value='all';
-    ($('keywordFilter') as HTMLSelectElement).value='all';
+    clearCollectionFilters();
     showScreen('home');
     game=null;
     $('combatLog').replaceChildren();
     confirm.disabled=false;
     $('homeSettings').focus();
   });
-  $('openTraining').addEventListener('click',()=>{
-    $('trainingRoster').innerHTML=originalHeroes.filter(hero=>hero.deck?.length&&canTrain(hero.id)).map(hero=>
-      `<button type="button" class="ghost" data-training-hero="${esc(hero.id)}">${esc(hero.name)}${!isOwned(hero.id)?' · 개발용':''}</button>`).join('')||'<p>보유 캐릭터가 없습니다. OMEN을 클리어해 훈련 캐릭터를 해금하세요.</p>';
-    if(raidProgress.developerUnlock)$('trainingRoster').insertAdjacentHTML('beforeend','<button type="button" class="ghost" data-training-duo>스카디 + 리퍼 · 동반 훈련</button>');
-    if(['quixote','pavel','ousia'].every(canTrain))$('trainingRoster').insertAdjacentHTML('beforeend','<button type="button" class="ghost" data-training-trio>키호테 + 파벨 + 우시아 · 동반 훈련</button>');
-    trainingDialog.showModal();
-  });
-  $('cancelTraining').addEventListener('click',()=>trainingDialog.close());
-  $('trainingRoster').addEventListener('click',ev=>{
-    if(trainingDialog.open&&['quixote','pavel','ousia'].every(canTrain)&&(ev.target as HTMLElement).closest('[data-training-trio]')){
-      trainingDialog.close();trainingHeroId='quixote';startBattle(['quixote','pavel','ousia'],3,TRAINING_ENCOUNTER);return;
-    }
-    if(trainingDialog.open&&raidProgress.developerUnlock&&(ev.target as HTMLElement).closest('[data-training-duo]')){
-      trainingDialog.close();trainingHeroId='skadi';startBattle(['skadi','reaper'],2,TRAINING_ENCOUNTER);return;
-    }
-    const button=(ev.target as HTMLElement).closest<HTMLButtonElement>('[data-training-hero]');
-    const hero=originalHeroes.find(hero=>hero.id===button?.dataset.trainingHero);
-    if(!trainingDialog.open||!hero?.deck.length||!canTrain(hero.id))return;
-    trainingDialog.close();
-    trainingHeroId=hero.id;
-    startBattle([hero.id],1,TRAINING_ENCOUNTER);
+  $('collectionPlate').addEventListener('click',ev=>{
+    const kind=(ev.target as HTMLElement).closest<HTMLButtonElement>('[data-train]')?.dataset.train;
+    if(!kind)return;
+    const party=kind==='duo'?['skadi','reaper']:kind==='trio'?['quixote','pavel','ousia']:[kind];
+    if(!party.every(id=>canTrain(id)&&originalHeroes.find(hero=>hero.id===id)?.deck.length))return;
+    trainingHeroId=party[0];
+    startBattle(party,party.length,TRAINING_ENCOUNTER);
   });
   $('chooseTrainingCard').addEventListener('click',()=>{
     if(playback||!trainingHeroId||game.status!=='PLANNING'||game.pendingDiscards.length)return;

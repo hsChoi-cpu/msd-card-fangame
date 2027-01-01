@@ -29,15 +29,26 @@
       <button id="homeSettings" class="home-settings" type="button">설정</button>
       <small class="home-version">V6.11.0</small>
     </main>
-    <main id="collectionScreen" class="screen hidden">
-      <div class="collection-heading"><div><div class="eyebrow">CHARACTER ARCHIVE</div><h2>마법 소녀</h2><p class="muted">캐릭터를 선택하면 덱, 능력치, 패시브를 볼 수 있습니다.</p></div><div class="collection-actions"><button id="openTraining" class="primary" type="button" aria-haspopup="dialog">훈련</button><button id="collectionBack" class="ghost">← 메인 화면</button></div></div>
-      <div class="collection-layout"><section class="collection-grid-shell" aria-label="캐릭터 목록"><div id="collectionCount" class="collection-count"></div><div id="collectionGrid" class="collection-grid"></div></section><aside class="panel collection-filters"><h3>캐릭터 검색</h3><label for="characterSearch">이름 검색</label><input type="search" id="characterSearch" placeholder="이름을 입력하세요" autocomplete="off"/><label for="ownershipFilter">보유 상태</label><select id="ownershipFilter"><option value="all">전체 보기</option><option value="owned">보유 캐릭터</option><option value="locked">미보유 캐릭터</option></select><label for="keywordFilter">사용 키워드</label><select id="keywordFilter"><option value="all">모든 키워드</option></select><button id="clearFilters" class="ghost">필터 초기화</button><div class="filter-help">해금된 캐릭터의 실제 카드 데이터로 키워드를 분류합니다. 상세 데이터가 없는 캐릭터는 <b>준비 중</b>으로 표시됩니다.</div><div id="unlockProgress" class="unlock-progress"></div></aside></div>
+    <main id="collectionScreen" class="screen collection-screen hidden">
+      <header class="night-top"><button id="collectionBack" class="night-back" type="button">← 메인으로</button><h2>마법 소녀</h2><p id="unlockProgress"></p></header>
+      <div class="collection-filters" role="search">
+        <input type="search" id="characterSearch" placeholder="이름 검색" aria-label="이름 검색" autocomplete="off"/>
+        <div id="ownershipFilter" class="segment" role="group" aria-label="보유 상태"><button type="button" data-owned="all" aria-pressed="true">전체</button><button type="button" data-owned="owned" aria-pressed="false">보유</button><button type="button" data-owned="locked" aria-pressed="false">미보유</button></div>
+        <select id="keywordFilter" aria-label="사용 키워드"></select>
+      </div>
+      <section id="collectionGrid" class="hero-rail" aria-label="캐릭터 목록"></section>
+      <div id="collectionArt" class="hero-stand" aria-hidden="true"></div>
+      <section id="collectionPlate" class="hero-plate" aria-live="polite"></section>
+      <section id="collectionDetail" class="archive-detail hero-sheet" aria-label="캐릭터 정보"></section>
     </main>
 
-    <main id="codexScreen" class="screen hidden">
-      <div class="collection-heading"><div><div class="eyebrow">BOSS ARCHIVE</div><h2>도감</h2><p class="muted">보스를 선택하면 능력치, 패시브, 덱을 볼 수 있습니다.</p></div><div class="collection-actions"><button id="codexBack" class="ghost" type="button">← 메인 화면</button></div></div>
-      <div id="codexDifficulties" class="codex-difficulties" role="group" aria-label="난이도"></div>
-      <section aria-label="보스 목록"><div id="codexCount" class="collection-count" role="status"></div><div id="codexGrid" class="collection-grid codex-grid"></div></section>
+    <main id="codexScreen" class="screen codex-screen hidden">
+      <header class="night-top"><button id="codexBack" class="night-back" type="button">← 메인으로</button><h2>도감</h2><p id="codexCount"></p></header>
+      <section id="codexGrid" class="codex-wall" aria-label="보스 목록"></section>
+      <div class="codex-file">
+        <div id="codexDifficulties" class="codex-difficulties" role="group" aria-label="난이도"></div>
+        <section id="codexDetail" class="archive-detail codex-paper" aria-label="보스 정보"></section>
+      </div>
     </main>
 
     <main id="raidScreen" class="screen raid-screen hidden" aria-labelledby="raidTitle">
@@ -87,7 +98,6 @@
       <details class="panel combat-report"><summary>전투 기록 확인</summary><div class="report-tools"><button id="copyLog" class="ghost tiny">기록 복사</button></div><div id="combatLog" class="logs" aria-live="polite"></div></details>
     </main>
   </div>
-  <div id="characterDetailPanel" class="special-target-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="characterDetailTitle"><div class="panel character-detail-dialog"><div class="modal-top"><h2 id="characterDetailTitle">캐릭터 정보</h2><button id="closeCharacterDetail" class="ghost" aria-label="닫기">✕</button></div><div id="characterDetailContent"></div></div></div>
   <dialog id="restartDialog" class="panel action-dialog" aria-labelledby="restartTitle" aria-describedby="restartMessage">
     <h2 id="restartTitle">다시 시작할까요?</h2>
     <p id="restartMessage" class="muted"></p>
@@ -95,11 +105,6 @@
       <button id="cancelRestart" class="ghost" type="button" autofocus>취소</button>
       <button id="confirmRestart" class="primary" type="button">다시 시작</button>
     </div>
-  </dialog>
-  <dialog id="trainingDialog" class="panel action-dialog" aria-labelledby="trainingTitle">
-    <h2 id="trainingTitle">훈련할 캐릭터 선택</h2>
-    <div id="trainingRoster" class="training-options"></div>
-    <div class="dialog-actions"><button id="cancelTraining" class="ghost" type="button">취소</button></div>
   </dialog>
   <dialog id="trainingCardDialog" class="panel action-dialog" aria-labelledby="trainingCardTitle">
     <h2 id="trainingCardTitle">훈련 카드 선택</h2>

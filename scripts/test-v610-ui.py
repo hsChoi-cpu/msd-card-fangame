@@ -21,25 +21,24 @@ with sync_playwright() as p:
  try:
   c('#openCollection')
   for id in ['quixote','pavel','ousia']:assert 'locked' in page.get_attribute('[data-detail="'+id+'"]','class')
-  c('#openTraining');assert page.locator('#trainingRoster button').count()==0
+  for id in ['quixote','pavel','ousia']:
+   c('[data-detail="'+id+'"]');assert page.locator('[data-train]').count()==0 and page.inner_text('.hero-train')=='량아 레하 OMEN 클리어 시 해금'
   e('''()=>localStorage.setItem('magical-girls-city:raid-progress:v1',JSON.stringify({developerUnlock:true,extraClears:['3:OMEN']}))''')
   page.reload();c('#openCollection')
   for id in ['quixote','pavel','ousia']:assert 'owned' in page.get_attribute('[data-detail="'+id+'"]','class')
-  c('#openTraining');assert page.inner_text('[data-training-hero=quixote]')=='키호테' and page.locator('[data-training-trio]').count()==1
+  c('[data-detail=quixote]');assert page.inner_text('[data-train=quixote]')=='훈련' and page.locator('[data-train=trio]').count()==1
   e('localStorage.clear()');page.reload()
   c('#homeSettings');c('#devUnlockRaids');c('#closeSettings')
   c('#openCollection')
   c('[data-detail="xenia"]');c('[data-collection-tab="passives"]')
   lines=page.locator('#collectionDetailTab .passive-entry').first.locator('.effect-line').all_inner_texts()
   assert lines[1].endswith('무효화 함.') and lines[2]=='(해당 카드의 [적중 시] 효과를 발동하지 않음.)',lines
-  c('#closeCharacterDetail')
   assert 'locked' in page.get_attribute('[data-detail="quixote"]','class')
   c('[data-detail="ousia"]');c('[data-collection-tab="gallery"]')
   assert page.locator('.artworks details').count()==10
-  c('[data-collection-tab="deck"]');assert page.locator('#collectionDetailTab .detail-card').count()==7
-  c('#closeCharacterDetail')
+  c('[data-collection-tab="deck"]');assert page.locator('.deck-grid').first.locator('.deck-card').count()==7 and page.locator('.deck-card').count()==17
   def train(id):
-   c('#openTraining');c('[data-training-hero="'+id+'"]')
+   c('[data-detail="'+id+'"]');c('[data-train="'+id+'"]')
    page.wait_for_selector('[data-unit="'+id+'"] img')
   train('quixote')
   assert 'mounted' in page.get_attribute('[data-unit="quixote"] img','src')
@@ -106,7 +105,7 @@ with sync_playwright() as p:
   print('birds passed')
   page.reload();c('#openCollection');train('pavel')
   assert page.locator('[data-token="CONCEALED_NEEDLE"]').count()==1
-  page.reload();c("#openCollection");c("#openTraining");c("[data-training-trio]")
+  page.reload();c("#openCollection");c("[data-detail=pavel]");c("[data-train=trio]")
   assert e("g.partyIds")==["quixote","pavel","ousia"]
   c("[data-slot^=ousia]");page.wait_for_selector("#galleryButton")
   c("[data-slot^=pavel]");assert not page.is_visible("#galleryButton")

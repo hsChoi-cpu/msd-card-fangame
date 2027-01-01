@@ -32,11 +32,11 @@ with sync_playwright() as p:
   c('#collectionDetailTab [data-report-keyword="s:archer"]')
   assert page.inner_text('#reportKeywordName')=='혼령 궁수'
   c('[data-collection-tab="keywords"]')
-  assert page.locator('#collectionDetailTab details').count()==3
-  c('#closeCharacterDetail');c('[data-detail="skadi"]');c('[data-collection-tab="deck"]')
+  assert page.locator('#collectionDetailTab .key-entry').count()==3
+  c('[data-detail="skadi"]');c('[data-collection-tab="deck"]');c('[data-deck-card="skadi-close"]')
   c('.relation [data-report-keyword="c:skadi-pierce"]')
   assert '조준' in page.inner_text('#reportKeywordDefinition')
-  c('#closeCharacterDetail');c('#collectionBack')
+  c('#collectionBack')
   c('#openFormation');c('[data-raid-boss="2"]');c('[data-difficulty="OMEN"]');c('#chooseRaid');c('#applyParty')
   assert e('g.partyIds')==['ts','reaper','skadi']
   assert e('g.boss.hp')==624

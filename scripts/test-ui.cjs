@@ -36,5 +36,5 @@ assert.match(css,/min-width: clamp\(102px, 10\.5vw, 156px\)/);
 assert.match(ui,/--fan-angle/);
 assert.match(css,/\.action-dialog \{[^}]*inset: 0;[^}]*margin: auto;/);
 assert.doesNotMatch(html,/practiceRaid|심연의 군주/);
-for(const id of ['openTraining','restartDialog','trainingDialog','trainingCardDialog'])assert.ok(html.includes(`id="${id}"`),id);
+for(const id of ['collectionPlate','restartDialog','trainingCardDialog'])assert.ok(html.includes(`id="${id}"`),id);
 console.log('PASS V6.7.4 hand rollback, modal, training, slot arrows and scenery structure checks');

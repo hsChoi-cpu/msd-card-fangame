@@ -21,7 +21,7 @@ with sync_playwright() as p:
  shot=lambda name:page.screenshot(path=SHOTS+'/'+name+'.png') if SHOTS else None
  try:
   page.goto('http://127.0.0.1:5018/')
-  c('#openCollection');c('#openTraining');c('[data-training-hero="noctua"]')
+  c('#openCollection');c('[data-detail="noctua"]');c('[data-train="noctua"]')
   assert page.locator('[data-unit="noctua"] img').first.evaluate('i=>i.complete&&i.naturalWidth')==1254
   # A hand holding the taunt card, and one enemy attack.
   e("()=>{const u=g.getUnit('noctua');u.hand=[];g.createCard(u,Noctua.cards.lure);g.createCard(u,Noctua.cards.sever)}")
@@ -52,8 +52,8 @@ with sync_playwright() as p:
   # Codex entry: card text links the renamed taunt.
   page.goto('http://127.0.0.1:5018/');c('#openCollection');c('[data-detail="noctua"]');page.wait_for_timeout(300)
   shot('noctua-codex')
-  link=page.locator('#characterDetailPanel [data-report-keyword="TAUNT"]').first
-  c('[data-collection-tab=deck]');link.click();assert page.inner_text('#reportKeywordName')=='도발-녹투아'
+  link=page.locator('#collectionCard [data-report-keyword="TAUNT"]').first
+  c('[data-collection-tab=deck]');c('[data-deck-card="noctua-lure"]');link.click();assert page.inner_text('#reportKeywordName')=='도발-녹투아'
   assert not errs and not bad,(errs,bad)
   print('녹투아 화면 통과')
  finally:browser.close()

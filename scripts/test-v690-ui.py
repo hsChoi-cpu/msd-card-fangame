@@ -27,9 +27,8 @@ with sync_playwright() as p:
   page.select_option('#keywordFilter',label='혼령')
   assert page.locator('[data-detail="reaper"]').count()==1 and page.locator('[data-detail="skadi"]').count()==0
   page.select_option('#keywordFilter','all')
-  c('[data-detail="reaper"]');assert '산자와죽은자의경계에서외치는진혼곡' in page.inner_text('#characterDetailPanel')
-  c('#closeCharacterDetail')
-  c('#openTraining');c('[data-training-duo]')
+  c('[data-detail="reaper"]');assert '산자와죽은자의경계에서외치는진혼곡' in page.inner_text('#collectionDetail')
+  c('[data-train="duo"]')
   print(e('g.allies.map(u=>u.hand.map(c=>c.id))'))
   c('[data-card^="generated-skadi"]')
   c('[data-special-target="boss"]')

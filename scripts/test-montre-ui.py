@@ -33,7 +33,7 @@ with sync_playwright() as p:
   page.on('response',lambda r:bad.append(r.url) if r.status>=400 and 'favicon' not in r.url else None)
   page.add_init_script(INIT);page.goto('http://127.0.0.1:5018/')
   page.evaluate('([p,b])=>{window.party=p;window.bossIndex=b}',[party,boss])
-  page.click('#openCollection');page.click('#openTraining');page.click('[data-training-hero="montre"]')
+  page.click('#openCollection');page.click('[data-detail="montre"]');page.click('[data-train="montre"]')
   return page
  def shot(page,name):
   if SHOTS:page.screenshot(path=SHOTS+'/'+name+'.png')
