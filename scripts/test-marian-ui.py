@@ -37,9 +37,10 @@ with sync_playwright() as p:
 
  # Every dream can be read in advance from Marian's own window.
  page.click('#bossSprite');page.click('[data-report-tab="keywords"]')
+ assert page.locator('#unitReportBody .dream').count()==0 and page.locator('#unitReportBody details').count()==5
+ assert page.inner_text('[data-report-tab="gallery"]')=='꿈의 종류';page.click('[data-report-tab="gallery"]')
  assert page.locator('#unitReportBody .dream').count()==6 and page.locator('#unitReportBody .dream.nightmare').count()==3
- assert page.locator('#unitReportBody details').count()==5
- page.locator('#unitReportBody .dreams').scroll_into_view_if_needed();shot(page,'m-dreams')
+ assert '현재 꾸는 중' not in page.inner_text('#unitReportBody');shot(page,'m-dreams')
  page.click('[data-report-tab="passives"]');page.click('[data-report-keyword="c:marian-wake"]')
  assert page.inner_text('#reportKeywordName')=='정신 차려!' and '마력 3' in page.inner_text('#reportKeywordDefinition')
  page.keyboard.press('Escape')
@@ -59,6 +60,9 @@ with sync_playwright() as p:
  page.mouse.move(3,3)
  asleep.locator('.slot').first.click();assert page.locator('#hand .hand-card:not([disabled])').count()==0
  page.click('[data-unit="noctua"]');assert '녹투아' in page.inner_text('#unitReportName');shot(page,'m-sleep-detail');page.click('#closeUnitDetail')
+
+ page.click('#bossSprite');page.click('[data-report-tab="gallery"]')
+ assert page.locator('#unitReportBody .dream',has_text='현재 꾸는 중: 녹투아').locator('> strong').all_inner_texts()==['구름 위의 소풍'];shot(page,'m-dreams-live');page.click('#closeUnitDetail')
 
  # "정신 차려!" brings her back within the same turn.
  page.evaluate("g.getUnit('montre').mana=20;g.getUnit('noctua').mana=5")
@@ -112,6 +116,8 @@ with sync_playwright() as p:
 
  # The codex shows the same dreams.
  page=start();page.click('#openCodex');page.click('[data-codex-boss="4"]');page.click('#codexDetail [data-collection-tab="keywords"]')
- assert page.locator('#codexDetailTab .dream').count()==6 and page.locator('#codexDetailTab .key-entry').count()==5;shot(page,'m-codex');page.close()
+ assert page.locator('#codexDetailTab .dream').count()==0 and page.locator('#codexDetailTab .key-entry').count()==5
+ page.click('#codexDetail [data-collection-tab="gallery"]');assert page.locator('#codexDetailTab .dream').count()==6
+ shot(page,'m-codex');page.close()
  b.close();assert not errors,errors
 print('PASS Marian: party order, sleep, dreams, waking, departure, defeat, restart')

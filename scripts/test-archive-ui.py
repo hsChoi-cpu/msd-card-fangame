@@ -38,10 +38,15 @@ with sync_playwright() as p:
  page.click('[data-detail="montre"]');assert page.locator('.hero-tile[aria-pressed=true]').count()==1
  page.click('[data-deck-card="montre-ending"]');text=page.inner_text('#collectionCard')
  assert '예견된 결말' in text and '위력 16' in text and '2장' in text and '공격력 감소' in text,text
- assert page.locator('.deck-card[aria-pressed=true]').count()==1 and page.locator('.deck-cost.seconds').count()>=5
+ assert page.locator('.deck-card[aria-pressed=true]').count()==1
  assert page.evaluate("getComputedStyle(document.querySelector('#collectionCard .ref-bad')).color")=='rgb(255, 147, 147)'
  page.click('#collectionCard [data-report-keyword]');assert page.inner_text('#reportKeywordName')=='공격력 감소'
  page.keyboard.press('Escape');assert not page.is_visible('#reportKeywordPopover')
+ # The time-stop cards have their own tab, like Ousia's works, and are no longer mixed into the deck.
+ assert tabs(page)==['덱','패시브','키워드','시간 정지'] and page.locator('.deck-card').count()==10
+ page.click('[data-collection-tab="gallery"]');names=page.locator('#collectionDetailTab .passive-entry > strong').all_inner_texts()
+ assert names==['사각으로','^딸깍회피^','반격 준비','정지된 탄환','결정적 증거','체크메이트'] and '특수 · 초침 2' in page.inner_text('#collectionDetailTab');shot(page,'a-montre-time')
+ assert not page.is_visible('#collectionCard')
  page.click('[data-collection-tab="keywords"]');assert '초침' in page.inner_text('.key-entry >> nth=0')
  page.click('.key-chip >> nth=0');assert page.is_visible('#reportKeywordPopover')
  page.click('[data-detail="ousia"]');assert not page.is_visible('#reportKeywordPopover')

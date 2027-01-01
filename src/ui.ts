@@ -333,6 +333,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
   const reha=(window as any).Reha;
   const abra=(window as any).Abraxas;
   const marian=(window as any).Marian;
+  const montre=(window as any).Montre;
   const spirits=[...(window as any).RaidEngine.SPIRITS,abra.scent,city.horse,city.bird];
   const related:Record<string,string[]>={quixote:['rocinante'],ousia:['bird'],reaper:['archer','soldier'],abra:['scent']};
   const groups=[...HEROES,...raidBosses.flatMap(x=>x?[x.encounters.OMEN]:[]).filter(Boolean),...spirits];
@@ -446,8 +447,20 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     return marian.dreamOf(playbackFrame?.units.find(s=>s.id===u.id)??u);
   }
   const dreamLabel=(d:any)=>`<b class="dream-name ${d.nightmare?'nightmare':'sweet'}">${esc(d.name)}</b>`;
-  const dreamList=()=>'<section class="dreams"><h4>꿈의 종류</h4>'+marian.dreams.map(d=>
-    `<article class="dream ${d.nightmare?'nightmare':'sweet'}"><strong>${esc(d.name)}</strong><small>${marian.kindOf(d)}</small>${effectDescription(d.description.split('\n').map(line=>'[수면 해제 시] '+line).join('\n'),'',false)}${flavorMarkup(d.flavor)}</article>`).join('')+'</section>';
+  const dreamList=(live:boolean)=>'<section class="dreams">'+marian.dreams.map(d=>{
+    const dreamers=live?game.allies.filter(u=>dreamOn(u)===d).map(u=>u.name):[];
+    return `<article class="dream ${d.nightmare?'nightmare':'sweet'}"><strong>${esc(d.name)}</strong><small>${marian.kindOf(d)}${dreamers.length?' · 현재 꾸는 중: '+esc(dreamers.join(', ')):''}</small>${effectDescription(d.description.split('\n').map(line=>'[수면 해제 시] '+line).join('\n'),'',false)}${flavorMarkup(d.flavor)}</article>`;}).join('')+'</section>';
+  const timeCardList=()=>'<div class="report-passives">'+montre.timeCards.map((c:CardDefinition)=>
+    `<div class="passive-entry time-entry"><strong>${esc(c.name)}</strong><small>${baseCardStats(c)}</small>${effectDescription(c.description,'',true,c)}${flavorMarkup(c.flavor)}</div>`).join('')+'</div>';
+  // Characters whose own list gets a separate tab in the battle report, the collection and the codex.
+  const galleries:Record<string,{label:string;render:(unit:any,live:boolean)=>string}>={
+    ousia:{label:'갤러리',render:(unit,live)=>gallery(live?unit:null)},
+    montre:{label:'시간 정지',render:timeCardList},
+    marian:{label:'꿈의 종류',render:(_unit,live)=>dreamList(live)}
+  };
+  const galleryTab=(id:string):[string,string][]=>galleries[id]?[['gallery',galleries[id].label]]:[];
+  // Cards already listed in such a tab are left out of the deck lists.
+  const listedGenerated=(hero?:PlayableHero)=>hero?.generatedCards?.filter(c=>!montre.timeCards.includes(c));
   function keywordBody(id:string,val?:number,links=false,unit:any=inspectedUnit){
     const info=reportKeywords.get(id);if(!info)return '';
     const lines=info.tooltip.split('\n');
@@ -477,7 +490,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
   const uniqueKeywords=(id:string)=>order.filter(k=>unique(k)&&(city.heroes.find(h=>h.id===id)?.keywords.includes(k)||k.startsWith(id.toUpperCase()+'_')||(id==='reha'&&k in reha.limits)||(id==='abra'&&['IDEAL','FLIGHT'].includes(k))));
   function extras(container:HTMLElement,tab:string,u:any,live:boolean){
     const id=u.id==='boss'?bossKey(u.name):u.id;
-    if(tab==='gallery'&&id==='ousia'){container.innerHTML=gallery(live?u:null);return true}
+    if(tab==='gallery'&&galleries[id]){container.innerHTML=galleries[id].render(u,live);return true}
     if(tab==='summons'){
       const list=spirits.filter(d=>related[id]?.includes(d.id));
       container.innerHTML=list.map((d,i)=>`<details ${i===0?'open':''}><summary>${d.name}</summary>${summonDetail(d)}</details>`).join('');return true;
@@ -488,7 +501,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
       const info=reportKeywords.get(k),val=live?game.kw(u,k):undefined;
       const external=live?game.units().filter(a=>a!==u&&a.hp>0&&a.keywords[k]?.sourceId===u.id).map(a=>a.name+' '+a.keywords[k].potency):[];
       return `<details class="sheet"><summary><img src="${imageFor(k)}" alt="">${esc(info.name)} · ${live?'현재 '+val+' / ':''}최대 ${maxFor(k)}${external.length?' · '+esc(external.join(', ')):''}</summary><img class="key-art" src="${imageFor(k)}" alt=""><div class="effect-copy key-detail">${keywordBody(k,val,true)}</div>${flavorMarkup(info.flavor)}</details>`;
-    }).join('')+(id==='marian'?dreamList():'')||'<p>등록된 고유 키워드가 없습니다.</p>';return true;
+    }).join('')||'<p>등록된 고유 키워드가 없습니다.</p>';return true;
   }
   const chains=[
     ['skadi-close','skadi-long','skadi-pierce'],['skadi-ready','skadi-return'],['veronica-pass','veronica-recall']
@@ -660,7 +673,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
       return;
     }
     const template=originalHeroes.find(hero=>hero.id===inspectedUnit?.id);
-    const groups=boss?cardGroups(cards):cardGroups(template?.deck??[],template?.id==='ousia'?[]:template?.generatedCards);
+    const groups=boss?cardGroups(cards):cardGroups(template?.deck??[],template?.id==='ousia'?[]:listedGenerated(template));
     reportBody.innerHTML=`<div class="report-summary" aria-label="${boss?'보스 기술':'보유 카드 수량'}">${groups.map(({card,count})=>`
       <div class="report-summary-entry"><div class="report-summary-card">
         ${card.image?slotIllustration(card):''}<strong>${esc(card.name)}</strong>${origin(card)}
@@ -674,8 +687,10 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     unitDialog.querySelector<HTMLButtonElement>('[data-report-tab="summons"]').disabled=!(related[unit.id]||(unit.id==='boss'&&abra.active(game)));
     unitDialog.querySelector<HTMLButtonElement>('[data-report-tab="keywords"]').hidden=!!unit.summon;
     const template=originalHeroes.find(hero=>hero.id===unit.id);
-    unitDialog.querySelector<HTMLButtonElement>('[data-report-tab="gallery"]').hidden=unit.id!=='ousia';
-    reportDeck=unit.summon?unit.summon.cards:unit.id==='boss'?game.encounter.moves:cardGroups(template?.deck??[],template?.id==='ousia'?[]:template?.generatedCards).map(group=>group.card);
+    const special=galleries[unit.id==='boss'?bossKey(unit.name):unit.id],specialTab=unitDialog.querySelector<HTMLButtonElement>('[data-report-tab="gallery"]');
+    specialTab.hidden=!special;
+    specialTab.textContent=special?.label??'';
+    reportDeck=unit.summon?unit.summon.cards:unit.id==='boss'?game.encounter.moves:cardGroups(template?.deck??[],template?.id==='ousia'?[]:listedGenerated(template)).map(group=>group.card);
     reportKeywords=keywordCatalog(K,[...raidKeywordGroups,game.encounter.resources??{}]);
 
     inspectionOrigin=origin;
@@ -789,7 +804,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
   let collectionCardId='';
   let collectionOwned='all';
   const collectionHero=()=>originalHeroes.find(hero=>hero.id===collectionHeroId)!;
-  const collectionCards=(hero:PlayableHero)=>cardGroups(hero.deck,hero.generatedCards);
+  const collectionCards=(hero:PlayableHero)=>cardGroups(hero.deck,listedGenerated(hero));
   function renderCollection(){
     if(!collectionHero())collectionHeroId=(originalHeroes.find(hero=>isOwned(hero.id))??originalHeroes[0]).id;
     renderCollectionList();
@@ -822,7 +837,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
       ${hero.role?`<p class="hero-role">${esc(hero.role)}</p>`:''}${line?`<p class="hero-line">${esc(line)}</p>`:''}
       <div class="hero-train">${canTrain(hero.id)?`<button type="button" data-train="${esc(hero.id)}">훈련${owned?'':' · 개발용'}</button>`
         :`<button type="button" disabled>${source?`${esc(source.name)} OMEN 클리어 시 해금`:'미보유'}</button>`}${together.map(([kind,ids])=>`<button type="button" data-train="${kind}">동반 훈련 · ${esc(names(ids))}</button>`).join('')}</div>`;
-    const tabs=[['deck','덱'],['passives','패시브'],['keywords','키워드'],...(related[hero.id]?[['summons','소환물']]:[]),...(hero.id==='ousia'?[['gallery','갤러리']]:[])] as [string,string][];
+    const tabs=[['deck','덱'],['passives','패시브'],['keywords','키워드'],...(related[hero.id]?[['summons','소환물']]:[]),...galleryTab(hero.id)] as [string,string][];
     if(!tabs.some(([id])=>id===collectionTab))collectionTab='deck';
     $('collectionDetail').innerHTML=`<dl class="hero-stats">${[['체력',hero.maxHp],['최대 마력',hero.maxMana],['턴 종료 마력 회복',hero.id==='reaper'?'X':'+'+hero.manaRegen],['속도',hero.speed.join('~')]].map(([name,value])=>`<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>
       ${archiveTabs(tabs,collectionTab,'collectionDetailTab')}<div class="archive-main"><div id="collectionDetailTab" class="archive-body" tabindex="-1"></div><div id="collectionCard" class="deck-reading" aria-live="polite"></div></div>`;
@@ -897,7 +912,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     const entry=raidBosses[codexBoss]!,boss=entry.encounters[codexDifficulty];
     const line=boss?voiceLine(passiveList(boss.passives)):'';
     const party=boss?.fixedParty?.map(id=>originalHeroes.find(hero=>hero.id===id)?.name??id).join(', ');
-    const tabs=[['passives','패시브'],['deck','사용 카드'],['keywords','키워드'],...(related[bossKey(entry.name)]?[['summons','소환물']]:[])] as [string,string][];
+    const tabs=[['passives','패시브'],['deck','사용 카드'],['keywords','키워드'],...(related[bossKey(entry.name)]?[['summons','소환물']]:[]),...galleryTab(bossKey(entry.name))] as [string,string][];
     if(!tabs.some(([id])=>id===codexTab))codexTab='passives';
     $('codexDetail').innerHTML=`<div class="codex-photo" data-boss="${codexBoss}"><span class="poster-art${met(codexBoss)?'':' masked'}">${bossArt(codexBoss)}</span><b>No. ${String(codexBoss+1).padStart(2,'0')}</b>${stamp(codexBoss)}</div>
       <header><h3 id="codexBossName">${esc(boss?.name??entry.name)}</h3>${line?`<p>${esc(line)}</p>`:''}${boss?`<div class="codex-facts"><span>체력 <b>${boss.maxHp}</b></span><span>속도 <b>${boss.speed.join('~')}</b></span><span>출전 인원 <b>${campaign.partyLimit(codexBoss,codexDifficulty)}</b></span><span class="wide">${party?`고정 편성 <b>${esc(party)}</b>`:'편성 <b>자유 편성</b>'}</span></div>`:''}</header>
@@ -914,7 +929,7 @@ import { artMarkup, drawNightCity, raidDialMarkup } from './night-city';
     $('codexDetail').querySelectorAll<HTMLElement>('[data-collection-tab]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.collectionTab===tab)));
     section.scrollTop=0;
     if(tab==='passives')section.innerHTML=passiveDescriptions(boss.passives,true);
-    else if(tab==='keywords')section.innerHTML=keywordEntries(uniqueKeywords(bossKey(boss.name)))+(bossKey(boss.name)==='marian'?dreamList():'')||'<p>등록된 고유 키워드가 없습니다.</p>';
+    else if(tab==='keywords')section.innerHTML=keywordEntries(uniqueKeywords(bossKey(boss.name)))||'<p>등록된 고유 키워드가 없습니다.</p>';
     else if(!archiveExtras(section,tab,{id:'boss',name:boss.name}))section.innerHTML=boss.moves.map(card=>
       `<div class="passive-entry boss-card"><strong>${esc(card.name)}</strong><small>${baseCardStats(card,true)}</small>${effectDescription(card.description,'효과 없음',true,card)}${flavorMarkup(card.flavor)}</div>`).join('');
   }

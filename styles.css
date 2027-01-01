@@ -1708,8 +1708,8 @@ body.night .codex-paper .ref-unique { color:#865407; }
 .dream.sweet > strong { color:#b0316d; }
 .dream.nightmare > strong { color:#5a2bb8; }
 .unit-report .dream .effect-copy { padding:0; border:0; background:none; }
-.dreams { margin-top:14px; display:grid; gap:8px; }
-.dreams h4 { margin:0; }
+.dreams { display:grid; gap:8px; }
+.time-entry > small { margin-left:8px; opacity:.8; }
 .dream { padding:9px 11px; border-left:3px solid #e77aa8; background:#ffb3d140; }
 .dream.nightmare { border-color:#7d4fe0; background:#5b2bc21f; }
 .dream > small { margin-left:8px; opacity:.75; }

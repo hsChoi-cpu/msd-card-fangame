@@ -57,6 +57,11 @@ with sync_playwright() as p:
   assert page.inner_text('#turnBadge span')=='TIME STOP' and page.locator('.time-card').count()==6
   f=lambda q:e("q=>getComputedStyle(document.querySelector(q)).filter",q)
   assert 'invert(1)' in f('.battle-scenery') and 'invert(1)' in f('#bossSprite img') and 'invert(1)' in f('#heroes [data-unit=zeta] img')
+  # Her cards for stopped time can be read in their own tab, even while time is stopped.
+  page.click('#heroes [data-unit=montre]');page.click('[data-report-tab=gallery]');assert page.inner_text('[data-report-tab=gallery]')=='시간 정지'
+  assert page.locator('#unitReportBody .passive-entry').count()==6;shot(page,'montre-time-tab')
+  page.click('[data-report-tab=summary]');assert '체크메이트' not in page.inner_text('#unitReportBody') and '스탑' in page.inner_text('#unitReportBody')
+  page.click('#closeUnitDetail')
   assert 'invert' not in f('#heroes [data-unit=montre] img')+f('#bossVitals')+f('#hand')+f('#battleArena')+f('#intents')
   assert e("getComputedStyle(document.querySelector('.time-owner .ally-action-wrap')).visibility")=='hidden'
   assert page.inner_text('.time-seconds')=='12' and page.locator('#execute').is_hidden() and page.locator('#autoAssign').is_disabled()

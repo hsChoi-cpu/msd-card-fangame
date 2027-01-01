@@ -38,6 +38,7 @@ npm run build
 | 몽트르 | src/montre.ts에 정의와 시간 정지 규칙(예약·취소·순서·해제·최면 자동 행동), src/time-stop-ui.ts에 전용 화면과 연출. 예약 데이터는 u.clock, 해제 뒤 그 턴에 남는 효과는 u.angle·u.voided·u.riposte·u.kinds에 두고 실제 손패는 바꾸지 않는다. 메리앤 OMEN 고정 편성 |
 | 보스 | src/abaddon.ts, src/expansion.ts(에덴), src/abraxas.ts, src/reha.ts, src/marian.ts. 등록은 src/raid.ts |
 | 전투 화면 | src/ui.ts, src/battle-playback.ts, styles.css, index.html. 화면 재생과 실제 전투 계산을 분리 |
+| 캐릭터별 별도 목록 탭 | src/ui.ts의 galleries. 우시아 '갤러리', 몽트르 '시간 정지', 메리앤 '꿈의 종류'. 여기에 등록하면 전투 정보창, 마법 소녀, 도감에 탭이 함께 생긴다 |
 | 툴팁·이미지 | src/keywords.ts, src/references.ts, src/icons.ts, src/idle-sprites.ts, public/assets/ |
 | 테스트 | package.json의 test 목록, tests.cjs, scripts/test-*.cjs, scripts/test-*-ui.py, tsconfig.test.json |
 
