@@ -194,4 +194,33 @@ test('무작위 전투에서 정지 상태가 남지 않고 끝까지 진행',()
   }
  }
 });
+// Montre's 긴급 체포 is the only card that inflicts paralysis within a clash, so the shared rule is tested here.
+test('마비: 합의 승패와 관계없이 사용한 카드마다 1 소모',()=>{
+ const clashes=x=>x.g.events.filter(e=>e.type==='CLASH').map(e=>[e.allyPower,e.bossPower,e.result]);
+ const card=(type,power)=>({id:'t'+type+power,name:'모의 '+type,type,power,manaCost:0,effects:[]});
+ const clash=(type,mine,theirs,{boss=0,hero=0}={})=>{
+  const x=make();enemy(x,{card:{power:theirs}});x.b.intents[0].targetId='montre';equip(x,card(type,mine),'i0');
+  if(boss)x.b.keywords.PARALYSIS={potency:boss,count:null};if(hero)x.u.keywords.PARALYSIS={potency:hero,count:null};
+  x.g.resolveLinked(x.u.slots[0],x.b.intents[0]);
+  return [clashes(x)[0],kw(x.b,'PARALYSIS')[0],kw(x.u,'PARALYSIS')[0]];
+ };
+ // The enemy loses, wins and draws.
+ eq(clash('ATTACK',15,20,{boss:2}),[[15,10,'WIN'],1,0]);
+ eq(clash('ATTACK',15,40,{boss:2}),[[15,30,'LOSE'],1,0]);
+ eq(clash('ATTACK',15,25,{boss:2}),[[15,15,'DRAW'],1,0]);
+ // So does the girl.
+ eq(clash('ATTACK',20,15,{hero:2}),[[10,15,'LOSE'],0,1]);
+ eq(clash('ATTACK',40,15,{hero:2}),[[30,15,'WIN'],0,1]);
+ eq(clash('ATTACK',20,15,{hero:1,boss:1}),[[10,5,'WIN'],0,0]);
+ // An attack that runs into a guard is a used card as well.
+ eq(clash('GUARD',30,15,{hero:2,boss:2}),[undefined,1,1]);
+ // Only the next card is weakened, not every card of the turn.
+ const x=make();enemy(x,{speed:5,card:{power:20}},{speed:1,card:{power:20}});x.b.keywords.PARALYSIS={potency:1,count:null};
+ x.u.slots.push({...x.u.slots[0],id:'extra',cardUid:null});
+ equip(x,card('ATTACK',15),'i0',0);equip(x,card('ATTACK',15),'i1',x.u.slots.length-1);x.g.resolveTurn();
+ eq(clashes(x),[[15,10,'WIN'],[15,20,'LOSE']]);
+ // Paralysis inflicted by winning the clash waits for the next card.
+ const y=make();enemy(y,{card:{power:5}});equip(y,C.arrest,'i0');y.g.resolveLinked(y.u.slots[0],y.b.intents[0]);
+ eq([clashes(y)[0][2],kw(y.b,'PARALYSIS')[0]],['WIN',1]);
+});
 console.log('몽트르 '+n+'개 통과');

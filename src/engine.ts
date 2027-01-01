@@ -1427,9 +1427,13 @@ declare const require: (path:string)=>any;
       this.recordPlayingCard(owner,target,c,power,'CARD_READY');
       return power;
     }
-    consumePowerStatuses(unit:Combatant,c:CardDefinition):void {
+    private consumeParalysis(unit:Combatant,c:CardDefinition):void {
+      if(c.type!=='SPECIAL'&&this.kw(unit,'PARALYSIS')>0)this.modifyKeyword(unit,'PARALYSIS',{potency:-1});
+    }
+    /** `paralysed` is false when the paralysis only arrived after this card had been played. */
+    consumePowerStatuses(unit:Combatant,c:CardDefinition,paralysed=true):void {
       if(c.type==='SPECIAL')return;
-      if(this.kw(unit,'PARALYSIS')>0)this.modifyKeyword(unit,'PARALYSIS',{potency:-1});
+      if(paralysed)this.consumeParalysis(unit,c);
       for(const id of ['FOCUS','DISTRACTION'])delete unit.keywords[id];
     }
     evade(owner:Combatant,incomingPower:number,attacker?:Combatant){
@@ -1784,6 +1788,9 @@ declare const require: (path:string)=>any;
       if(expansion.incapacitated(hero))return this.resolveBoss(intent);
       if(boss===this.boss&&isAttack(c.type))abra.lockClash(this,intent.card,hero);
       this.activate(intent.card,boss,hero,false,intent.speed);
+      // Both cards are used whatever the result. Paralysis inflicted by the result itself waits for the next card.
+      let heroParalysed=false,bossParalysed=false;
+      const checkParalysis=()=>{heroParalysed=this.kw(hero,'PARALYSIS')>0;bossParalysed=this.kw(boss,'PARALYSIS')>0;};
       if(isAttack(c.type)){
         const attackUse:AttackUse={manaRecovered:0,clashTargetId:boss.id};
         const enemyUse:AttackUse={manaRecovered:0,clashTargetId:hero.id};
@@ -1811,6 +1818,7 @@ declare const require: (path:string)=>any;
         this.describePower(hero,c,allyPower,'합 판정');
         this.describePower(boss,intent.card,enemyPower,'합 판정');
         const a=allyPower.total,b=enemyPower.total;
+        checkParalysis();
         this.note(`⚔ 합 판정 ${hero.name} ${a} : ${b} ${boss.name}`);
         this.emit('CLASH',{enemyId:boss.id,allyId:hero.id,allyPower:a,bossPower:b,allyCardId:c.id,bossCardId:intent.card.id,result:a>b?'WIN':a<b?'LOSE':'DRAW'},
           this.playbackFrames?{allyPlaybackCard:this.playbackCardId(c),bossPlaybackCard:this.playbackCardId(intent.card)}:{});
@@ -1838,14 +1846,16 @@ declare const require: (path:string)=>any;
         }
       } else {
         // Guard/Evade/Counter are activated immediately at clash time.
+        checkParalysis();
         this.dealAttack(boss,hero,intent.card);
       }
       if(c.id!=='veronica-support')delete c.wardIntercept;
       this.clashPower.delete(c);
       abra.clashBonus.delete(intent.card);
       this.clashPower.delete(intent.card);
-      if(boss.side==='ENEMY'&&this.allies.includes(boss))this.consumePowerStatuses(boss,intent.card);
-      if(!counterArmed)this.consumePowerStatuses(hero,c);
+      if(boss.side==='ENEMY'&&this.allies.includes(boss))this.consumePowerStatuses(boss,intent.card,bossParalysed);
+      else if(bossParalysed)this.consumeParalysis(boss,intent.card);
+      if(!counterArmed)this.consumePowerStatuses(hero,c,heroParalysed);
     }
     resolveAlly(slot){
       const owner=this.getUnit(slot.ownerId),c=this.cardForSlot(slot);
