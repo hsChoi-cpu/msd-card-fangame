@@ -163,7 +163,7 @@ test('실제 OMEN 클리어만 캐릭터 해금, 정상 저장과 개발 해금 
   p=recordClear(p,1,'OMEN');
   assert.equal(isHeroUnlocked(p,'whitney'),true);assert.equal(isHeroUnlocked(p,'zeta'),false);
   p=recordClear(p,0,'OMEN');
-  for(const hero of HEROES)assert.equal(isHeroUnlocked(p,hero.id),!['ts','skadi','reaper','quixote','pavel','ousia','noctua'].includes(hero.id));
+  for(const hero of HEROES)assert.equal(isHeroUnlocked(p,hero.id),!['ts','skadi','reaper','quixote','pavel','ousia','noctua','montre'].includes(hero.id));
   p=recordClear(p,3,'OMEN');
   for(const id of ['quixote','pavel','ousia'])assert.equal(isHeroUnlocked(p,id),true);
   assert.equal(isHeroUnlocked(p,'ts'),false);

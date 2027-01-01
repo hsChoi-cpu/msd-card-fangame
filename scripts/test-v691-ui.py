@@ -21,7 +21,7 @@ with sync_playwright() as p:
  try:
   import json,pathlib
   icons=json.loads(pathlib.Path('src/icons.ts').read_text().split('=',1)[1].strip().rstrip(';'))
-  assert len(icons)==82
+  assert len(icons)==84
   files=['assets/keywords/'+f for f in icons.values()]+['assets/characters/idle/'+f.name for f in pathlib.Path('public/assets/characters/idle').glob('*.*') if f.suffix in ['.png','.webp']]
   assert e("""async list=>{for(const path of list){const im=new Image(); im.src=path;await im.decode();if(!im.naturalWidth)return false}return true}""",files)
   print('assets decoded',len(files))

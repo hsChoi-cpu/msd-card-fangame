@@ -51,7 +51,10 @@
   // Planning preview: only the attack that is certain to be used first shows the bonus.
   function drawsFirst(b:FieldContext,u:Combatant,c:CardDefinition):boolean{
     if(b.status!=='PLANNING')return u.iaiTurn===b.turn&&u.iaiCard===c;
-    if(u.iaiTurn===b.turn||!c.uid)return false;
+    return u.iaiTurn!==b.turn&&leads(b,u,c);
+  }
+  function leads(b:FieldContext,u:Combatant,c:CardDefinition):boolean{
+    if(!c.uid)return false;
     const timing=(s:AlliedActionSlot)=>Math.max(s.speed,b.allIntents().find(i=>i.id===s.targetIntentId)?.speed??0);
     const mine=u.slots.find(s=>s.cardUid===c.uid);
     const others=u.slots.filter(s=>s!==mine&&s.cardUid&&attack(u.hand.find(x=>x.uid===s.cardUid)));
@@ -172,7 +175,7 @@
       }
     }
   };
-  const api={hero,cards:C,keywords,limits,HEM,use,power,clashPreview,damage,surelyCritical,criticalBonus,exposed,received,commit,bled,end,
+  const api={hero,cards:C,keywords,limits,HEM,leads,use,power,clashPreview,damage,surelyCritical,criticalBonus,exposed,received,commit,bled,end,
     blind:(u:Combatant)=>self(u)&&sealed(u),protectedKeyword:(id:string)=>id===HEM};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.Noctua=api;

@@ -232,7 +232,7 @@
     }
   };
   const added=root.Raid690??require('./skadi-reaper.js');
-  const registry={heroes:[zeta,yvonne,(root.Xenia??require('./xenia.js')).hero,(root.Whitney??require('./whitney.js')).hero,(root.RaidExpansion??require('./expansion.js')).veronica,(root.RaidExpansion??require('./expansion.js')).union,(root.TsCharacter??require('./ts-character.js')).hero,added.skadi,added.reaper,...(root.City??require("./city.js")).heroes,(root.Noctua??require('./noctua.js')).hero],plants,triggers};
+  const registry={heroes:[zeta,yvonne,(root.Xenia??require('./xenia.js')).hero,(root.Whitney??require('./whitney.js')).hero,(root.RaidExpansion??require('./expansion.js')).veronica,(root.RaidExpansion??require('./expansion.js')).union,(root.TsCharacter??require('./ts-character.js')).hero,added.skadi,added.reaper,...(root.City??require("./city.js")).heroes,(root.Noctua??require('./noctua.js')).hero,(root.Montre??require('./montre.js')).hero],plants,triggers};
   if(typeof module!=='undefined'&&module.exports)module.exports=registry;
   root.PlayableHeroes=registry;
 })(typeof window!=='undefined'?window:globalThis);

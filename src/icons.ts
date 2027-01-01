@@ -78,5 +78,7 @@ export const icons:Record<string,string>={
   "ABADDON_FRUSTRATION": "frustration.png",
   "IDEAL": "ideal_scent.png",
   "FLIGHT": "flight.png",
-  "NOCTUA_HEMORRHAGE": "hemorrhage.png"
+  "NOCTUA_HEMORRHAGE": "hemorrhage.png",
+  "MONTRE_SECOND": "second_hand.png",
+  "MONTRE_STOP": "stopped_time.png"
 };

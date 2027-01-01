@@ -282,10 +282,10 @@ test('과도한 위력 감소에도 카드 최종 위력 0',()=>{const g=make(),
 const {HEROES}=require('./.test-dist/engine.js');
 test('플레이어블 덱은 10장, 제타 8종 이본느 6종 제니아 7종 휘트니 9종 티에스 6종',()=>{
   const roster=HEROES.filter(hero=>!fixtureIds.includes(hero.id));
-  assert.deepEqual(roster.map(hero=>hero.id),['zeta','yvonne','xenia','whitney','veronica','union','ts','skadi','reaper','quixote','pavel','ousia','noctua']);
+  assert.deepEqual(roster.map(hero=>hero.id),['zeta','yvonne','xenia','whitney','veronica','union','ts','skadi','reaper','quixote','pavel','ousia','noctua','montre']);
   for(const hero of roster){
     assert.equal(hero.deck.length,10,hero.id);
-    assert.equal(new Set(hero.deck.map(c=>c.id)).size,({zeta:8,yvonne:6,xenia:7,whitney:9,veronica:7,union:6,ts:6,skadi:6,reaper:6,quixote:8,pavel:8,ousia:7,noctua:7})[hero.id],hero.id);
+    assert.equal(new Set(hero.deck.map(c=>c.id)).size,({zeta:8,yvonne:6,xenia:7,whitney:9,veronica:7,union:6,ts:6,skadi:6,reaper:6,quixote:8,pavel:8,ousia:7,noctua:7,montre:8})[hero.id],hero.id);
     assert.ok(hero.deck.every(c=>Number.isInteger(c.manaCost)&&c.manaCost>=0));
   }
 });

@@ -22,11 +22,12 @@ declare const require: (path:string)=>any;
   const city=root.City??require("./city.js");
   const next=root.Raid690??require('./skadi-reaper.js');
   const noctua=root.Noctua??require('./noctua.js');
+  const montre=root.Montre??require('./montre.js');
   const FrontLines=root.FrontLines??require('./summons.js');
-  const protectedKeyword=(id:KeywordId)=>id in reha.limits||id in city.limits||Object.hasOwnProperty.call(next.limits,id)||xenia.protectedKeyword(id)||whitney.protectedKeyword(id)||expansion.protectedKeyword(id)||ts.protectedKeyword(id)||noctua.protectedKeyword(id);
+  const protectedKeyword=(id:KeywordId)=>id in reha.limits||id in city.limits||Object.hasOwnProperty.call(next.limits,id)||xenia.protectedKeyword(id)||whitney.protectedKeyword(id)||expansion.protectedKeyword(id)||ts.protectedKeyword(id)||noctua.protectedKeyword(id)||montre.protectedKeyword(id);
   const playables=root.PlayableHeroes??require('./heroes.js');
   const HEROES:PlayableHero[]=playables.heroes;
-  const PLAYER_KEYWORDS={...playables.plants.keywords,...xenia.keywords,...whitney.keywords,...expansion.keywords,...ts.keywords,...next.keywords,...abra.keywords,...reha.keywords,...city.keywords,...noctua.keywords};
+  const PLAYER_KEYWORDS={...playables.plants.keywords,...xenia.keywords,...whitney.keywords,...expansion.keywords,...ts.keywords,...next.keywords,...abra.keywords,...reha.keywords,...city.keywords,...noctua.keywords,...montre.keywords};
   for(const [id,info] of Object.entries(PLAYER_KEYWORDS))K[id]=(info as {name:string}).name;
   const heroRules=new Map(HEROES.map(hero=>[hero.id,hero.rules]));
   const PASSIVES:Record<string,CardDefinition|CardDefinition[]>=Object.fromEntries(
@@ -68,7 +69,7 @@ declare const require: (path:string)=>any;
   const KEYWORD_LOG_MAX:Record<string,number>={
     YVONNE_SEED:5,XENIA_LUCK:1000,XENIA_DEPLETION:2,WHITNEY_ARM:5,WHITNEY_LEG:5,
     VERONICA_GOLDEN:1,VERONICA_HONOR:1,VERONICA_CRACK:1,VERONICA_WARD:1,
-    UNION_ATTACHMENT:5,UNION_OBSESSION:1,UNION_MENTAL:10,UNION_OBSERVATION:5,EDEN_CHAIN:1,INCAPACITATED:1,LOCKDOWN:1,TAUNT:1,TS_GEAR:5,TS_AMMO:6,...next.limits,...reha.limits,...city.limits,...noctua.limits,IDEAL:10,FLIGHT:1
+    UNION_ATTACHMENT:5,UNION_OBSESSION:1,UNION_MENTAL:10,UNION_OBSERVATION:5,EDEN_CHAIN:1,INCAPACITATED:1,LOCKDOWN:1,TAUNT:1,TS_GEAR:5,TS_AMMO:6,...next.limits,...reha.limits,...city.limits,...noctua.limits,...montre.limits,IDEAL:10,FLIGHT:1
   };
   const NO_DECAY=new Set(['IDEAL','BLEED','RUPTURE','BREATH']);
   const keywordKey=(id:KeywordId,sourceId?:string)=>id==='MARK'?`MARK:${sourceId??'unknown'}`:id;
@@ -92,7 +93,7 @@ declare const require: (path:string)=>any;
     reserveSummon(owner:Combatant,def:SummonDefinition):boolean{return this.front.reserve(owner,def);}
     summon(owner:Combatant,def:SummonDefinition):Combatant|undefined{return this.front.spawn(owner,def);}
     intentOwner(i:BossIntent):Combatant{return this.getUnit(i?.ownerId??'boss');}
-    useError(u:Combatant,c:CardDefinition):string{return city.error(this,u,c)||next.useError(this,u,c)||expansion.canUse(this,u,c);}
+    useError(u:Combatant,c:CardDefinition):string{return montre.error(this,u,c)||city.error(this,u,c)||next.useError(this,u,c)||expansion.canUse(this,u,c);}
     retargetSniper(){
       const slots=this.attackTargets(this.boss).flatMap(a=>a.slots);
       for(const i of this.allIntents())if(this.intentTarget(i)?.id==='skadi'||i.targetId==='skadi'){
@@ -348,7 +349,7 @@ declare const require: (path:string)=>any;
     recordCanvasCompletion():void {
       this.recordPlayback('CANVAS_COMPLETE',{ownerId:'ousia'});
     }
-    private recordPlayback(type:string,details:Record<string,unknown>={}):void {
+    recordPlayback(type:string,details:Record<string,unknown>={}):void {
       if(!this.playbackFrames)return;
       this.playbackFrames.push({
         event:{type,turn:this.turn,order:this.serial,...details},
@@ -370,7 +371,7 @@ declare const require: (path:string)=>any;
       if(id===undefined){id=++this.playbackCardSerial;this.playbackCardIds.set(c,id);}
       return id;
     }
-    private recordPlayingCard(owner:Combatant,target:Combatant|undefined,c:CardDefinition,power:number,type:string,strike=false):void {
+    recordPlayingCard(owner:Combatant,target:Combatant|undefined,c:CardDefinition,power:number,type:string,strike=false):void {
       if(!this.playbackFrames)return;
       const card:BattlePlaybackCard={id:this.playbackCardId(c),name:c.enhanced?'강화 '+c.name:c.name,type:c.type,power};
       const cost=this.additionalCardCosts.get(c);
@@ -435,7 +436,7 @@ declare const require: (path:string)=>any;
     private onDeath(unit:Combatant){
       unit.deathTurn=this.turn;
       expansion.onDeath(this,unit);
-      next.death(this,unit);city.death(this,unit);
+      next.death(this,unit);city.death(this,unit);montre.death(unit);
       this.front.died(unit);reha.death(this,unit);
     }
     bossResource(unit:Combatant,id:KeywordId):BossResource|undefined {
@@ -667,12 +668,13 @@ declare const require: (path:string)=>any;
       if(city.key(c)==='kiss')return target.side===owner.side;
       if(c.otherAlly)return target!==owner&&target.side===owner.side;
       if(c.id==='skadi-ready'||(c.id.startsWith('union-')&&c.specialTarget==='ENEMY'))return target.side!==owner.side;
-      if(c.id==='noctua-lure')return target.side!==owner.side;
+      if(c.id==='noctua-lure'||c.id==='montre-watch')return target.side!==owner.side;
       return true;
     }
     playSpecial(ownerId:string, cardUid:string, targetId?:string) {
       if(this.status!=='PLANNING')return {ok:false,reason:'행동 지정 단계에서만 사용할 수 있습니다.'};
       if(this.pendingDiscards.length)return {ok:false,reason:'먼저 버릴 카드를 선택해야 합니다.'};
+      if(montre.frozen(this))return {ok:false,reason:this.frozenReason};
       const owner=this.allies.find(u=>u.id===ownerId);
       if(!owner||owner.hp<=0||owner.cancelledTurn===this.turn||(owner.side==='ENEMY'&&!this.directing))return {ok:false,reason:'특수 카드를 사용할 캐릭터가 없습니다.'};
       const c=owner.hand.find(x=>x.uid===cardUid);
@@ -702,16 +704,30 @@ declare const require: (path:string)=>any;
       this.emit('SPECIAL_PLAYED',{ownerId:owner.id,cardId:c.id,targetId:target.id});
       // activate invokes ON_USE and owner passive exactly once.
       this.activate(played,owner,target);
+      this.settle();
+      return {ok:true};
+    }
+    private readonly frozenReason='정지된 시간에서는 시간 정지 전용 카드만 사용할 수 있습니다.';
+    // Ends the battle if a planning-phase action has already decided it.
+    settle():void {
       const outcome=this.encounter.outcome?.(this);
       if(outcome){this.status=outcome;this.noteOutcome('전투 특수 조건');}
       else if(this.boss.hp<=0){this.status='WON';this.noteOutcome(`${this.boss.name} 격파`);}
       else if(!this.allies.some(a=>a.hp>0)){this.status='LOST';this.noteOutcome('아군 전멸');}
-      return {ok:true};
+    }
+    // An attack prepared during time stop: no mana, no hand card, and no answer from the target.
+    executePrepared(owner:Combatant,target:Combatant,template:CardDefinition):boolean {
+      const card=copy(template);
+      this.activate(card,owner,target);
+      const done=this.dealAttack(owner,target,card,{unanswered:true});
+      this.consumePowerStatuses(owner,card);
+      return done;
     }
     drawTrainingCard(cardId:string,ownerId=this.allies[0].id):{ok:boolean;reason?:string} {
       if(this.encounter!==TRAINING_ENCOUNTER||(this.allies.length!==1&&!this.allies.every(u=>['skadi','reaper'].includes(u.id))&&!this.allies.every(u=>city.heroes.some(h=>h.id===u.id)))||this.status!=='PLANNING'||this.pendingDiscards.length){
         return {ok:false,reason:'훈련의 행동 지정 단계에서만 카드를 선택할 수 있습니다.'};
       }
+      if(montre.frozen(this))return {ok:false,reason:this.frozenReason};
       const hero=this.allies.find(u=>u.id===ownerId);
       if(!hero||hero.hp<=0)return {ok:false,reason:'훈련 대상을 확인하세요.'};
       if(hero.hand.some(card=>card.id===cardId))return {ok:false,reason:'이미 손패에 있는 카드입니다.'};
@@ -903,6 +919,7 @@ declare const require: (path:string)=>any;
     assignCard(slotId,cardUid,intentId?:string){
       if(this.status!=='PLANNING')return {ok:false,reason:'현재는 행동 배치 단계가 아닙니다.'};
       if(this.pendingDiscards.length)return {ok:false,reason:'먼저 버릴 카드를 선택해야 합니다.'};
+      if(montre.frozen(this))return {ok:false,reason:this.frozenReason};
       const hero=this.allies.find(u=>u.slots.some(s=>s.id===slotId));
       if(!hero||hero.hp<=0||hero.cancelledTurn===this.turn||(hero.side==='ENEMY'&&!this.directing))return {ok:false,reason:'선택할 수 없는 슬롯입니다.'};
       const c=hero.hand.find(x=>x.uid===cardUid);
@@ -933,7 +950,7 @@ declare const require: (path:string)=>any;
       delete slot.targetSlotSpeed;delete slot.targetSlotId;delete slot.targetId;slot.cardUid=cardUid;slot.targetIntentId=intent?.id??null;
       return {ok:true};
     }
-    unassign(slotId){for(const u of this.allies)if(u.side==='ALLY'||this.directing||this.status==='RESOLVING')for(const s of u.slots)if(s.id===slotId){delete s.targetSlotSpeed;delete s.targetSlotId;delete s.targetId;s.cardUid=null;s.targetIntentId=null;return;}}
+    unassign(slotId){if(montre.frozen(this))return;for(const u of this.allies)if(u.side==='ALLY'||this.directing||this.status==='RESOLVING')for(const s of u.slots)if(s.id===slotId){delete s.targetSlotSpeed;delete s.targetSlotId;delete s.targetId;s.cardUid=null;s.targetIntentId=null;return;}}
     canLink(slot:AlliedActionSlot,intent?:BossIntent,card=this.cardForSlot(slot),replace=false):boolean {
       if(card?.unclashable||next.sniping(this,this.getUnit(slot.ownerId)))return false;
       if(!intent||!isAttack(intent.card.type)||intent.card.unclashable||expansion.incapacitated(this.intentOwner(intent)))return false;
@@ -944,7 +961,7 @@ declare const require: (path:string)=>any;
         (direct||(city.key(card)==='leap'&&this.kw(hero,'ROSINANTE')>0)||slot.speed>intent.speed||expansion.interceptsWard(this,hero,intent));
     }
     autoAssign():boolean {
-      if(this.status!=='PLANNING'||this.pendingDiscards.length)return false;
+      if(this.status!=='PLANNING'||this.pendingDiscards.length||montre.frozen(this))return false;
       const slots=sortSlotsBySpeed(this.allies.filter(u=>u.hp>0&&u.cancelledTurn!==this.turn&&u.side===(this.directing?'ENEMY':'ALLY')).flatMap(u=>u.slots));
       for(const slot of slots)this.unassign(slot.id);
       const candidates=(intent?:BossIntent)=>slots.filter(s=>!s.cardUid&&(!intent||this.canLink(s,intent))).flatMap(slot=>{
@@ -984,6 +1001,7 @@ declare const require: (path:string)=>any;
     }
     // Manual assignments are validated as one transaction. Auto-assign uses canLink directly.
     manualTarget(slotId:string,intentId:string,forceDirect=false,clashOnly=false){
+      if(montre.frozen(this))return {ok:false,reason:this.frozenReason};
       const slot=this.allies.filter(u=>u.side==='ALLY').flatMap(u=>u.slots).find(s=>s.id===slotId);
       const intent=this.allIntents().find(i=>i.id===intentId);
       const owner=slot&&this.getUnit(slot.ownerId),card=slot&&this.cardForSlot(slot);
@@ -1034,13 +1052,13 @@ declare const require: (path:string)=>any;
     targetUnit(slotId:string,targetId:string){
       const slot=this.allies.filter(u=>u.side==='ALLY').flatMap(u=>u.slots).find(s=>s.id===slotId);
       const target=this.getUnit(targetId),card=slot&&this.cardForSlot(slot);
-      if(this.status!=='PLANNING'||this.pendingDiscards.length||!isAttack(card?.type)||target?.side!=='ENEMY'||target.hp<=0)return false;
+      if(this.status!=='PLANNING'||montre.frozen(this)||this.pendingDiscards.length||!isAttack(card?.type)||target?.side!=='ENEMY'||target.hp<=0)return false;
       const owner=this.getUnit(slot.ownerId);
       // Leaving a clash can raise the card's cost.
       if(slot.targetIntentId&&owner.id!=='union'&&this.totalPlannedMana(owner,slot.id,card.uid)+this.manaCost(owner,card)>owner.mana)return false;
       delete slot.targetSlotSpeed;delete slot.targetSlotId;slot.targetIntentId=null;slot.targetId=targetId;return true;
     }
-    unlink(slotId){const slot=this.allies.filter(u=>u.side==='ALLY').flatMap(u=>u.slots).find(s=>s.id===slotId);if(slot){delete slot.targetSlotSpeed;delete slot.targetSlotId;delete slot.targetId;slot.targetIntentId=null;}}
+    unlink(slotId){if(montre.frozen(this))return;const slot=this.allies.filter(u=>u.side==='ALLY').flatMap(u=>u.slots).find(s=>s.id===slotId);if(slot){delete slot.targetSlotSpeed;delete slot.targetSlotId;delete slot.targetId;slot.targetIntentId=null;}}
     private previewClashPower(unit:Combatant,c:CardDefinition,target:Combatant,intent?:BossIntent,slot?:AlliedActionSlot):number {
       const before=(c.id==='whitney-spear'?this.kw(unit,'WHITNEY_LEG'):xenia.clashBonus(unit,c))+noctua.clashPreview(this,unit,c,target,intent,slot);
       const power=this.finalPower(unit,c,before,target,intent)
@@ -1069,7 +1087,7 @@ declare const require: (path:string)=>any;
         attack:attack?raw('ATTACK_UP')-raw('ATTACK_DOWN'):0,
         defense:defense?raw('DEFENSE_UP')-raw('DEFENSE_DOWN'):0,
         power:raw('POWER_UP')-raw('POWER_DOWN'),
-        conditional:reha.power(this,c,target)+city.power(this,unit,c,target)+noctua.power(this,unit,c,target)+(unit===this.boss?abra.power(this,c,target):0)+expansion.cardPower(this,unit,c,target,intent)+(this.clashPower.get(c)??0),
+        conditional:reha.power(this,c,target)+city.power(this,unit,c,target)+noctua.power(this,unit,c,target)+montre.power(this,unit,c,target)+(unit===this.boss?abra.power(this,c,target):0)+expansion.cardPower(this,unit,c,target,intent)+(this.clashPower.get(c)??0),
         unique:(bonus?.power??0)+(attack?(bonus?.attack??0):0)+(defense&&this.xeniaDepletion(unit)?-4:0)
           +known('POWER_UP','POWER_DOWN')+(attack?known('ATTACK_UP','ATTACK_DOWN'):defense?known('DEFENSE_UP','DEFENSE_DOWN'):0)
           +(heroRules.get(unit.id)?.cardPower?.(this,unit,c)??0)+(expansion.sealed(unit)?0:xenia.evadeBonus(this,unit,c)),
@@ -1345,6 +1363,7 @@ declare const require: (path:string)=>any;
     activate(c,owner,target,scheduledCounter=false,slotSpeed=0){
       ts.captureUse(this,owner,c,slotSpeed);
       noctua.use(this,owner,c,slotSpeed);
+      montre.use(this,owner,c);
       this.note(`${owner.name}: [${c.name}] 사용 · 대상 ${target?.name??'없음'}`);
       this.emit('CARD_USED',{ownerId:owner.id,cardId:c.id,targetId:target?.id??null});
       this.runEffects(c,'ON_USE',owner,target);
@@ -1558,7 +1577,10 @@ declare const require: (path:string)=>any;
     }
     dealAttack(attacker:Combatant,target:Combatant,c:CardDefinition,options:AttackOptions={}):boolean {
       try{return this.dealAttackSequence(attacker,target,c,options);}
-      finally{if(attacker.firing===c)next.finish(this,attacker,c);}
+      finally{
+        if(attacker.firing===c)next.finish(this,attacker,c);
+        montre.answer(this,attacker);
+      }
     }
     executeAdditionalAttack(owner:Combatant,target:Combatant,card:CardDefinition,cost?:number):boolean {
       const attackCard=copy(card);
@@ -1570,7 +1592,14 @@ declare const require: (path:string)=>any;
     performHit(attacker:Combatant,target:Combatant,c:CardDefinition,options:HitOptions={}) {
       if((attacker.hp<=0&&!options.allowDeadAttacker)||target.hp<=0||expansion.incapacitated(attacker))return;
       if(next.sniping(this,target)&&attacker.side!==target.side)return;
-      const sniper=next.sniping(this,attacker);
+      if(montre.attacked(this,attacker,target,c,options.isCounter)){
+        expansion.onMiss(this,attacker);
+        this.note(`${target.name}: ^딸깍회피^ · ${attacker.name}의 [${c.name}] ${(options.hitIndex??0)+1}번째 타격 무효화`);
+        this.emit('HIT_NEGATED',{targetId:target.id,cardId:c.id,hitIndex:options.hitIndex??0,source:'MONTRE'});
+        return;
+      }
+      // Attacks that get no answer: a sniper's shot, or one released from stopped time.
+      const sniper=next.sniping(this,attacker)||options.unanswered;
       const wasMarked=expansion.marked(this,target);
       const wasSourceMarked=expansion.marked(this,attacker);
       const markObsession=this.kwRawActive(target,'UNION_OBSESSION')>0;
@@ -1589,7 +1618,7 @@ declare const require: (path:string)=>any;
       this.note(`${attacker.name} → ${target.name} · 도달 위력 ${power}`);
       this.emit('ATTACK_INCOMING',{attackerId:attacker.id,targetId:target.id,cardId:c.id,hitIndex,power});
       this.recordPlayingCard(attacker,target,c,power,'ATTACK_POWER',true);
-      if(sniper)this.note('저격 자세 · 수비 카드 미발동');
+      if(sniper)this.note((options.unanswered?'정지된 시간의 공격':'저격 자세')+' · 수비 카드 미발동');
       const counters=sniper?[]:this.claimCounters(target,attacker,options.isCounter);
       const reactions=[...(sniper?[]:this.reactionCards(target)),...counters.map(entry=>entry.card)];
       const retaliate=()=>this.resolveCounters(counters,attacker,options.additional);
@@ -1632,7 +1661,7 @@ declare const require: (path:string)=>any;
       const bonus=attacker===this.boss?this.encounter.cardModifiers?.(this,c):undefined;
       const factors=expansion.damageFactors(this,attacker,target,c,options.attackUse);
       const damageUp=this.kw(attacker,'DAMAGE_UP'),damageDown=c.id==='reaper-final'||(attacker.id==='pavel'&&!expansion.sealed(attacker))?0:this.kw(attacker,'DAMAGE_DOWN');
-      const protection=city.key(c)==='redRoom'||c.id==='reaper-final'||ts.ignoresProtection(c)?0:this.kw(target,'PROTECTION'),vulnerable=this.kw(target,'VULNERABLE');
+      const protection=city.key(c)==='redRoom'||c.id==='reaper-final'||ts.ignoresProtection(c)||montre.ignoresProtection(c)?0:this.kw(target,'PROTECTION'),vulnerable=this.kw(target,'VULNERABLE');
       const flowerOutgoing=plants.outgoing(this,attacker),flowerMitigation=plants.mitigation(this,target);
       const bleed=attacker.id==='skadi'?target.keywords.BLEED:null;
       const imbalance=bleed?Math.sign(bleed.potency-bleed.count):0;
@@ -1641,7 +1670,7 @@ declare const require: (path:string)=>any;
         if(attacker===this.boss&&this.kw(target,'IDEAL'))this.note(target.name+' 이상향 · 피해량 +'+2*this.kw(target,'IDEAL')+'%');
         if(abra.mitigation(this,target))this.note('하피 공주 · 피해량 -50%');
       }
-      const heroDamage=city.damage(this,attacker,target,c,options)+abra.damage(this,attacker,target,c)+noctua.damage(this,attacker,target,c)+sniperBonus+(heroRules.get(attacker.id)?.cardDamage?.(this,attacker,c)??0);
+      const heroDamage=city.damage(this,attacker,target,c,options)+abra.damage(this,attacker,target,c)+noctua.damage(this,attacker,target,c)+montre.damage(this,attacker,c)+sniperBonus+(heroRules.get(attacker.id)?.cardDamage?.(this,attacker,c)??0);
       const extraOutgoing=(bonus?.damage??0)+(options.attackUse?.damageBonus??0)+heroDamage;
       const outgoing=Math.max(0,1+factors.outgoing+0.1*(damageUp-damageDown)+(bonus?.damage??0)+flowerOutgoing
         +(options.attackUse?.damageBonus??0)+heroDamage);
@@ -1759,7 +1788,7 @@ declare const require: (path:string)=>any;
         if(a>b){
           this.note('합 승리! '+boss.name+'의 공격 취소');
           this.runEffects(c,'ON_CLASH_WIN',hero,boss,allyContext);
-          this.passive(hero,'ON_CLASH_WIN',boss);
+          this.passive(hero,'ON_CLASH_WIN',boss);montre.won(this,hero,boss);
           this.runEffects(intent.card,'ON_CLASH_LOSE',boss,hero);
           attackUse.powerBonus=(attackUse.powerBonus??0)+expansion.cardPower(this,hero,c,boss,intent)-expansion.cardPower(this,hero,c,boss);
           this.dealAttack(hero,boss,c,{clashed:true,attackUse});
@@ -1768,6 +1797,7 @@ declare const require: (path:string)=>any;
           this.runEffects(c,'ON_CLASH_LOSE',hero,boss);
           this.passive(hero,'ON_CLASH_LOSE',boss);
           this.runEffects(intent.card,'ON_CLASH_WIN',boss,hero,{paidMana,attackUse:enemyUse,ownSpeed:intent.speed,foeSpeed:allySlot.speed});
+          montre.won(this,boss,hero);
           this.dealAttack(boss,hero,intent.card,{clashed:true,attackUse:enemyUse});
         }else{
           this.note('합 무승부! 양쪽 공격 모두 취소');
@@ -1816,7 +1846,7 @@ declare const require: (path:string)=>any;
       this.consumePowerStatuses(boss,c);
     }
     resolveTurn(){
-      if(this.status!=='PLANNING'||this.pendingDiscards.length)return;
+      if(this.status!=='PLANNING'||this.pendingDiscards.length||montre.frozen(this))return;
       this.status='RESOLVING';
       const assigned=this.friendlySlots().filter(s=>s.cardUid);
       for(const s of assigned)this.note('행동 확정 '+s.id+' ['+this.cardForSlot(s)?.name+'] · '+

@@ -35,6 +35,7 @@ npm run build
 | 스카디·리퍼 및 소환물 | src/v690-data.ts, src/skadi-reaper.ts, src/summons.ts |
 | 키호테·파벨·우시아 | src/v610-data.ts에 정의, src/city.ts에 기승·암기·작품 등 동작 |
 | 녹투아 | src/noctua.ts에 정의와 동작. 편성될 5번째 보스는 미구현이라 훈련에서만 사용 |
+| 몽트르 | src/montre.ts에 정의와 시간 정지 규칙(예약·취소·순서·해제·최면 자동 행동), src/time-stop-ui.ts에 전용 화면과 연출. 예약 데이터는 u.clock, 해제 뒤 그 턴에 남는 효과는 u.angle·u.voided·u.riposte·u.kinds에 두고 실제 손패는 바꾸지 않는다. 편성될 보스 미구현이라 훈련에서만 사용 |
 | 보스 | src/abaddon.ts, src/expansion.ts(에덴), src/abraxas.ts, src/reha.ts. 등록은 src/raid.ts |
 | 전투 화면 | src/ui.ts, src/battle-playback.ts, styles.css, index.html. 화면 재생과 실제 전투 계산을 분리 |
 | 툴팁·이미지 | src/keywords.ts, src/references.ts, src/icons.ts, src/idle-sprites.ts, public/assets/ |

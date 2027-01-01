@@ -11,6 +11,7 @@ import './summons';
 import './v610-data';
 import './city';
 import './noctua';
+import './montre';
 import './heroes';
 import './engine';
 import './abaddon';

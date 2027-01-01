@@ -338,8 +338,24 @@ function specials(b){
       const text=c.name+' · 마력 '+cost+' → '+label
       boss.show.push({before,after:snapshot(b),id:u.id,text,targets:[target],detail:'마력 '+mana+' → '+u.mana+' · '+c.description})
       b.note(u.name+' · 자동 사용 '+text)
+      if(c.id==='montre-stop')stopTime(b,u)
     }
   }
+}
+// A controlled Montre plans and releases the time stop without waiting for the player.
+function stopTime(b,u){
+  const M=root.Montre,boss=b.boss
+  if(M.frozen(b)!==u)return
+  const last=boss.show[boss.show.length-1]
+  last.time='stop'
+  const plan={id:u.id,text:'행동 예약',detail:'',time:'go'}
+  boss.show.push(plan)
+  const list=M.auto(b,(r,run)=>{
+    const before=snapshot(b),t=b.getUnit(r.targetId)
+    run()
+    boss.show.push({before,after:snapshot(b),id:u.id,text:M.timeCards.find(c=>c.id===r.cardId).name+(t?' → '+t.name:''),targets:t?[t.id]:[],detail:'초침 '+r.cost+' 소모'})
+  })
+  plan.detail=list.map((r,i)=>(i+1)+'. '+M.timeCards.find(c=>c.id===r.cardId).name).join('\n')
 }
 function intents(b){
   for(const u of controlled(b)){

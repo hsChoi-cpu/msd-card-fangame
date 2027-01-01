@@ -1,5 +1,5 @@
 // Every effect is synthesized, so the game ships without audio files.
-export type SoundName='click'|'card'|'swing'|'clash'|'hit'|'heavy'|'guard'|'evade'|'burn'|'heal'|'defeat'|'win'|'lose'|'tick';
+export type SoundName='click'|'card'|'swing'|'clash'|'hit'|'heavy'|'guard'|'evade'|'burn'|'heal'|'defeat'|'win'|'lose'|'tick'|'clock'|'timestop'|'shot';
 export interface SoundSettings {enabled:boolean;volume:number}
 
 type Tone={wave:OscillatorType;from:number;to?:number;at?:number;length:number;gain:number};
@@ -21,7 +21,10 @@ const recipes:Record<SoundName,{tones?:Tone[];noises?:Noise[]}>={
   defeat:{tones:[{wave:'triangle',from:330,to:70,length:.5,gain:.34}],noises:[{filter:'lowpass',from:900,to:120,length:.4,gain:.3}]},
   win:{tones:[523,659,784,1047].map((from,i)=>({wave:'triangle' as const,from,at:i*.13,length:i===3?.6:.22,gain:.2}))},
   lose:{tones:[392,330,262,196].map((from,i)=>({wave:'triangle' as const,from,at:i*.19,length:i===3?.7:.28,gain:.2}))},
-  tick:{tones:[{wave:'triangle',from:880,to:360,length:.09,gain:.12}]}
+  tick:{tones:[{wave:'triangle',from:880,to:360,length:.09,gain:.12}]},
+  clock:{tones:Array.from({length:7},(_,i)=>({wave:'square' as const,from:i%2?1500:1900,to:900,at:i*.07,length:.035,gain:.07}))},
+  timestop:{tones:[{wave:'sine',from:880,to:55,length:.55,gain:.4},{wave:'triangle',from:1760,length:.7,gain:.1}],noises:[{filter:'lowpass',from:2200,to:120,length:.45,gain:.35}]},
+  shot:{tones:[{wave:'triangle',from:1500,to:260,length:.16,gain:.2}],noises:[{filter:'bandpass',from:3200,to:700,length:.14,gain:.6}]}
 };
 
 export function createSoundBoard(settings:SoundSettings) {

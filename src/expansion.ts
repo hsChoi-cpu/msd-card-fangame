@@ -134,7 +134,7 @@
   const sealed=(u:Combatant|undefined)=>raw(u,chain)>0;
   const protectedKeyword=(id:string)=>Object.prototype.hasOwnProperty.call(keywordIds,id)&&id!==inactive;
   const sealedPassives=new Set(['skadi-vision','skadi-support','reaper-spirit','reaper-warmth','reaper-memory','zeta-random-cast','zeta-pause','yvonne-botanical','yvonne-contemplation','yvonne-gardening',
-    'xenia-luck','xenia-sacred-fire','xenia-blue-flame','whitney-augmentation','whitney-follow-up','veronica-shield','union-shooting','ts-acceleration','ts-peacemaker','ts-loathing','noctua-sense','noctua-ecstasy','noctua-iai']);
+    'xenia-luck','xenia-sacred-fire','xenia-blue-flame','whitney-augmentation','whitney-follow-up','veronica-shield','union-shooting','ts-acceleration','ts-peacemaker','ts-loathing','noctua-sense','noctua-ecstasy','noctua-iai','montre-stopwatch','montre-detective','montre-alibi']);
   const passiveSealed=(u:Combatant,c:CardDefinition)=>sealed(u)&&(sealedPassives.has(c.id)||/^(quixote|ousia|pavel)-passive-/.test(c.id));
   const put=(u:Combatant,id:string,potency:number,sourceId=u.id)=>{
     u.keywords[id]={potency,count:null,sourceId};
@@ -161,7 +161,7 @@
   const marked=(b:HeroBattleContext,u:Combatant)=>b.kw(u,attach)>0||b.kw(u,obsess)>0;
   const hasMark=(u:Combatant)=>raw(u,attach)>0||raw(u,obsess)>0;
   function keywordActive(b:HeroBattleContext,u:Combatant,id:string):boolean {
-    if(id===chain||!(protectedKeyword(id)||id.startsWith('XENIA_')||id.startsWith('WHITNEY_')||id.startsWith('YVONNE_')||id.startsWith('TS_')||id.startsWith('SKADI_')||id.startsWith('REAPER_')||id.startsWith('NOCTUA_')))return true;
+    if(id===chain||!(protectedKeyword(id)||id.startsWith('XENIA_')||id.startsWith('WHITNEY_')||id.startsWith('YVONNE_')||id.startsWith('TS_')||id.startsWith('SKADI_')||id.startsWith('REAPER_')||id.startsWith('NOCTUA_')||id.startsWith('MONTRE_')))return true;
     const source=u.keywords[id]?.sourceId??(id.startsWith('YVONNE_')?'yvonne':u.id);
     return !sealed(b.getUnit(source));
   }

@@ -10,7 +10,7 @@ interface KeywordApplication {potency?:number;count?:number;sourceId?:string;imm
 interface PendingKeyword {id:KeywordId;potency?:number;count?:number;sourceId?:string}
 interface EffectAction {action:EffectCommand;target?:EffectTarget;keyword?:KeywordId;potency?:number;count?:number;value?:number;selection?:'RANDOM'|'CHOOSE';cardUids?:string[];cardUid?:string;card?:CardDefinition;destination?:'HAND'|'DECK'|'DISCARD';recycleGenerated?:boolean;ignoreMitigation?:boolean;ignoreShield?:boolean}
 interface CardEffect extends Partial<EffectAction> {trigger:EffectTrigger;scope?:'OWNED';priority?:number;hitNumbers?:readonly number[];conditions?:Array<Record<string,any>>;actions?:EffectAction[]}
-interface CardDefinition {unclashable?:boolean;otherAlly?:boolean;freeHand?:boolean;pendingReturn?:boolean;reactionSpent?:boolean;wardIntercept?:string;id:string;name:string;type:CardType;power:number;manaCost?:number;description?:string;flavor?:string;effects:CardEffect[];uid?:string;image?:string|null;hitCount?:number;variableHits?:boolean;generated?:boolean;recycleGenerated?:boolean;costModifier?:number;enhanced?:boolean;reactiveGuard?:boolean;expiresAtTurnEnd?:boolean;randomCast?:'attack'|'multi'|'defense';cast?:{turn:number;trigger?:EffectTrigger;keyword?:KeywordId;target?:'SELF'|'ENEMY';potency?:number;count?:number};specialTarget?:'SELF'|'ALLY'|'ENEMY'|'ANY'}
+interface CardDefinition {/** Time-stop card: cost in seconds, uses per time stop, and what it must point at. */ seconds?:number;uses?:number;picks?:'UNIT'|'INTENT';unclashable?:boolean;otherAlly?:boolean;freeHand?:boolean;pendingReturn?:boolean;reactionSpent?:boolean;wardIntercept?:string;id:string;name:string;type:CardType;power:number;manaCost?:number;description?:string;flavor?:string;effects:CardEffect[];uid?:string;image?:string|null;hitCount?:number;variableHits?:boolean;generated?:boolean;recycleGenerated?:boolean;costModifier?:number;enhanced?:boolean;reactiveGuard?:boolean;expiresAtTurnEnd?:boolean;randomCast?:'attack'|'multi'|'defense';cast?:{turn:number;trigger?:EffectTrigger;keyword?:KeywordId;target?:'SELF'|'ENEMY';potency?:number;count?:number};specialTarget?:'SELF'|'ALLY'|'ENEMY'|'ANY'}
 interface HeroTemplate {id:string;name:string;realName?:string;role:string;symbol:string;maxHp:number;speed:number[];color:string;deck:CardDefinition[];portrait?:string;sprite?:string}
 interface BattleEvent {type:string;turn:number;order:number;[key:string]:any}
 interface AlliedActionSlot {autoCard?:CardDefinition;targetId?:string;targetSlotId?:string;targetSlotSpeed?:number;id:string;ownerId:string;speed:number;cardUid:string|null;targetIntentId:string|null}
@@ -74,6 +74,8 @@ interface BossEncounter {
 interface AttackUse {clashTargetId?:string;manaRecovered:number;powerBonus?:number;damageBonus?:number}
 interface AttackOptions {
   oneTimePower?:number;
+  /** The target's guard, evasion and counter cards stay silent. */
+  unanswered?:boolean;
   isCounter?:boolean; clashed?:boolean; additional?:boolean; forcedPower?:number; attackUse?:AttackUse;
 }
 interface HitOptions extends AttackOptions {markObsession?:boolean;hitIndex?:number;hitCount?:number;hitPower?:number;allowDeadAttacker?:boolean}
@@ -183,6 +185,12 @@ interface FieldContext extends HeroBattleContext {
   retargetSniper():void;
   status:BattleStatus;
   provoke(target:Combatant,source:Combatant):void;
+  intentTarget(intent:BossIntent):Combatant|undefined;
+  activate(card:CardDefinition,owner:Combatant,target:Combatant):number;
+  executePrepared(owner:Combatant,target:Combatant,template:CardDefinition):boolean;
+  recordPlayback(type:string,details?:Record<string,unknown>):void;
+  recordPlayingCard(owner:Combatant,target:Combatant|undefined,card:CardDefinition,power:number,type:string):void;
+  settle():void;
   canSummon(owner:Combatant,def:SummonDefinition):boolean;
   reserveSummon(owner:Combatant,def:SummonDefinition):boolean;
   deferred:(()=>void)[];

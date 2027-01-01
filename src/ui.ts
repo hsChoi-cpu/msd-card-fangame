@@ -1,5 +1,6 @@
 import {createSoundBoard,type SoundSettings} from './sound';
 import { playBattleFrames } from './battle-playback';
+import { createTimeStopUi } from './time-stop-ui';
 import { icons } from './icons';
 import { references } from './references';
 import { keywordCatalog } from './keywords';
@@ -40,7 +41,7 @@ import { bundledIdleSprites } from './idle-sprites';
   const collectionRoster=originalHeroes;
   const city=(window as any).City;
   const isOwned=(id:string)=>campaign.isHeroUnlocked(raidProgress,id);
-  const canTrain=(id:string)=>isOwned(id)||(['ts','skadi','reaper','quixote','pavel','ousia','noctua'].includes(id)&&raidProgress.developerUnlock===true);
+  const canTrain=(id:string)=>isOwned(id)||(['ts','skadi','reaper','quixote','pavel','ousia','noctua','montre'].includes(id)&&raidProgress.developerUnlock===true);
   const canDeploy=(id:string)=>isOwned(id)||(raidProgress.developerUnlock===true&&['skadi','reaper'].includes(id));
   const fixedParty=():readonly string[]|undefined=>raidRoute
     ?raidBosses[raidRoute.index]?.encounters[raidRoute.difficulty]?.fixedParty:undefined;
@@ -55,10 +56,10 @@ import { bundledIdleSprites } from './idle-sprites';
   function allSlots(){return game?game.friendlySlots():[];}
   function selectedSlot():any{return allSlots().find((s:any)=>s.id===selectedSlotId)||null;}
   function selectedHero():any{const s=selectedSlot();return s?game.getUnit(s.ownerId):game.allies.find((u:any)=>u.hp>0&&u.side==='ALLY')||game.allies[0];}
-  // A keyword whose potency or count is 0 is not held. Ammunition is a gauge, so an empty one still shows.
+  // A keyword whose potency or count is 0 is not held. Gauges still show when empty: ammunition, and seconds while time is stopped.
   function heldKeywords(u:Combatant,snapshot=false):Record<string,KeywordInstance> {
     const keywords:Record<string,KeywordInstance>=snapshot?u.keywords:game.displayKeywords(u);
-    return Object.fromEntries(Object.entries(keywords).filter(([id,v])=>id==='TS_AMMO'||(v.potency??0)>0&&(v.count==null||v.count>0)));
+    return Object.fromEntries(Object.entries(keywords).filter(([id,v])=>id==='TS_AMMO'||id==='MONTRE_SECOND'&&!!keywords.MONTRE_STOP?.potency||(v.potency??0)>0&&(v.count==null||v.count>0)));
   }
   // Reservations for the same keyword share one faint token, apart from the stack already held.
   function reservedKeywords(u:Combatant,snapshot=false):[string,PendingKeyword][] {
@@ -350,7 +351,7 @@ import { bundledIdleSprites } from './idle-sprites';
   }
   for(const u of spirits)objects.set('s:'+u.id,u);
   const order=Object.keys(icons);
-  const limits:Record<string,number>={...reha.limits,...city.limits,...(window as any).Noctua.limits,YVONNE_SEED:5,XENIA_LUCK:1000,XENIA_DEPLETION:2,WHITNEY_ARM:5,WHITNEY_LEG:5,VERONICA_GOLDEN:1,VERONICA_HONOR:1,VERONICA_CRACK:1,VERONICA_WARD:1,UNION_ATTACHMENT:5,UNION_OBSESSION:1,UNION_MENTAL:10,UNION_OBSERVATION:5,EDEN_CHAIN:1,EDEN_WORK:5,EDEN_BREACH:3,EDEN_SHAKE:10,INCAPACITATED:1,LOCKDOWN:1,TAUNT:1,TS_GEAR:5,TS_AMMO:6,SKADI_STANCE:1,SKADI_MARK:1,SKADI_AIM:4,REAPER_SOUL:20,REAPER_WILL:1,REAPER_DELUSION:1,IDEAL:10,FLIGHT:1,ABADDON_HUNGER:5,ABADDON_SATIETY:10,ABADDON_FRUSTRATION:3};
+  const limits:Record<string,number>={...reha.limits,...city.limits,...(window as any).Noctua.limits,...(window as any).Montre.limits,YVONNE_SEED:5,XENIA_LUCK:1000,XENIA_DEPLETION:2,WHITNEY_ARM:5,WHITNEY_LEG:5,VERONICA_GOLDEN:1,VERONICA_HONOR:1,VERONICA_CRACK:1,VERONICA_WARD:1,UNION_ATTACHMENT:5,UNION_OBSESSION:1,UNION_MENTAL:10,UNION_OBSERVATION:5,EDEN_CHAIN:1,EDEN_WORK:5,EDEN_BREACH:3,EDEN_SHAKE:10,INCAPACITATED:1,LOCKDOWN:1,TAUNT:1,TS_GEAR:5,TS_AMMO:6,SKADI_STANCE:1,SKADI_MARK:1,SKADI_AIM:4,REAPER_SOUL:20,REAPER_WILL:1,REAPER_DELUSION:1,IDEAL:10,FLIGHT:1,ABADDON_HUNGER:5,ABADDON_SATIETY:10,ABADDON_FRUSTRATION:3};
   const keyOf=(id:string)=>id.startsWith('MARK:')?'MARK':id;
   const maxFor=(id:string)=>limits[id]??(id.startsWith('YVONNE_')?1:99);
   const imageFor=(id:string)=>icons[keyOf(id)]?'assets/keywords/'+icons[keyOf(id)]:'';
@@ -487,7 +488,7 @@ import { bundledIdleSprites } from './idle-sprites';
   ];
   function origin(c:CardDefinition,detail=false){
     const chain=chains.find(z=>z.includes(c.id));
-    const kind=c.id==='union-small'?'패시브 전용 카드':chain?.indexOf(c.id)>0?'변환 카드':HEROES.some(h=>h.generatedCards?.some(z=>z.id===c.id))?'생성 카드':'기본 카드';
+    const kind=c.id==='union-small'?'패시브 전용 카드':c.seconds!==undefined&&c.id!=='montre-go'?'시간 정지 전용 카드':chain?.indexOf(c.id)>0?'변환 카드':HEROES.some(h=>h.generatedCards?.some(z=>z.id===c.id))?'생성 카드':'기본 카드';
     const relation=chain&&detail?'<div class="relation">'+chain.map(id=>reference('c:'+id,objects.get('c:'+id).name)).join(chain.length===3?' → ':' ↔ ')+'<br>'+({'skadi-close':'저격 자세 진입 → 조준 3 이상','skadi-ready':'저격 자세 보유 여부에 따라 변경','veronica-pass':'다른 아군이 황금의 방패 보유 시 회수로 변경'})[chain[0]]+'</div>':'';
     return '<small class="kind">'+kind+'</small>'+relation;
   }
@@ -496,7 +497,7 @@ import { bundledIdleSprites } from './idle-sprites';
     const s=abra.state(game),a=game.allies.some(x=>x!==u&&x.hp>0);
     const flags={'abra-princess':!!abra.mitigation(game,u),'abra-sky':!!(game.kw(u,'HASTE')&&game.kw(u,'FLIGHT')),'abra-struggle':!!s.strong,'skadi-support':!!game.kw(u,'SKADI_STANCE'),'reaper-memory':game.kw(u,'REAPER_SOUL')>=5&&a||game.summons.some(x=>x.side==='ALLY'&&['archer','soldier'].includes(x.summon.id)),'reaper-warmth':!u.warmthUsed||game.kw(u,'REAPER_DELUSION'),'noctua-blind':(window as any).Noctua.blind(u)};
     const used={'reaper-warmth':u.warmthUsed,'abra-wings':s.used};
-    const left={'whitney-follow-up':(window as any).Whitney.remaining(game,u),'skadi-symmetry':u.symmetryTurn===game.turn?0:1,'noctua-iai':u.iaiTurn===game.turn?0:1};
+    const left={'whitney-follow-up':(window as any).Whitney.remaining(game,u),'skadi-symmetry':u.symmetryTurn===game.turn?0:1,'noctua-iai':u.iaiTurn===game.turn?0:1,'montre-detective':u.wins?.turn===game.turn&&u.wins.solved?0:1};
     const on=u.hp>0&&!game.passiveSealed(u,c)&&(flags[c.id]??true);
     return `<span class="activation ${on?'on':''}">${on?'활성':'비활성'}${c.id in used?' · 전투당 1회 '+(used[c.id]?'사용 완료':'미사용'):''}${c.id in left?' · 턴 잔여 '+left[c.id]+'회':''}</span>`;
   }
@@ -587,6 +588,7 @@ import { bundledIdleSprites } from './idle-sprites';
     return `${rolled?rolled+'\n':''}[${CAST_TRIGGERS[cast.trigger]}] ${cast.target==='SELF'?'자신':'적'}에게 ${K[cast.keyword]} ${cast.potency}${count} 부여.`;
   }
   function baseCardStats(card:CardDefinition,boss=false):string {
+    if(card.seconds!==undefined)return `${cardTypeLabel(card)} · 초침 ${card.seconds}`;
     switch(card.randomCast){
       case 'attack':return '공격 · 위력 0~20 · 마력 1~20';
       case 'multi':return '연속 공격 1~10타 · 총 위력 1~30 · 마력 1~25';
@@ -1029,6 +1031,7 @@ import { bundledIdleSprites } from './idle-sprites';
     if(next!=='battle'&&unitDialog.open)unitDialog.close();
     if(screen==='battle'&&next!=='battle'){
       stopPlayback();
+      cancelShow();
       hideSlotInfo('ally');hideSlotInfo('enemy');
       trainingHeroId=null;
     }
@@ -1071,6 +1074,7 @@ import { bundledIdleSprites } from './idle-sprites';
     pendingSpecial=null;
     $('specialTargetPanel').classList.add('hidden');
     game=new RaidBattle(Math.random,{partyIds:[...ids],maxPartySize:limit,encounter});
+    cancelShow();
     handledResult=false;
     selectedSlotId=game.allies[0]?.slots[0]?.id||null;
     showScreen('battle');
@@ -1084,6 +1088,15 @@ import { bundledIdleSprites } from './idle-sprites';
     $('battlePlayback').replaceChildren();
     $('battleArena').classList.remove('playing-turn');
   }
+  const reducedMotion=()=>document.documentElement.classList.contains('reduced-motion')||window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const timeStop=createTimeStopUi({
+    battle:()=>screen==='battle'?game:null,busy:()=>!!playback,instant:reducedMotion,
+    release:()=>releaseTime(),sound:name=>sound.play(name),toast,
+    vitals:u=>battleVitals(u),mana:u=>renderBattleMana(u),image:imageFor,log:()=>renderCombatLog(game.log.length),
+    effects:c=>effectDescription(c.description,undefined,false,c),
+    // A tooltip whose word was just redrawn would never be told to close.
+    tidy:()=>{if(keywordAnchor&&!keywordAnchor.isConnected)closeKeywordPopover();}
+  });
   // Enemies without an action this turn show one empty slot, so attacks can still be dropped on them.
   const enemyActions=(u:Combatant):BossIntent[]=>game.kw(u,'INCAPACITATED')?[]:u.intents??[];
   const idleSlot=(u:Combatant)=>u.hp<=0||enemyActions(u).length?'':
@@ -1119,6 +1132,7 @@ import { bundledIdleSprites } from './idle-sprites';
   function cancelShow(){
     showGeneration++
     $('battleArena').classList.remove('showtime')
+    timeStop.reset()
     $('battleArena').querySelectorAll('.stage-card').forEach(el=>el.remove())
     for(const id of ['hand','battleArena','execute','autoAssign','clearSlot'])$(id).inert=false
   }
@@ -1169,6 +1183,7 @@ import { bundledIdleSprites } from './idle-sprites';
         }
         await new Promise(done=>setTimeout(done,entry.clock?720:850))
         nodes.forEach(n=>n.classList.remove('stage-focus'));card.remove()
+        if(entry.time&&generation===showGeneration)await timeStop.cinema(entry.id,entry.time==='stop')
       }
     }finally{
       if(generation===showGeneration){
@@ -1241,9 +1256,52 @@ import { bundledIdleSprites } from './idle-sprites';
     selectedSlotId=selected?.id??game.allies.find((unit:Combatant)=>unit.side==='ALLY'&&unit.slots.length)?.slots[0]?.id??null;
     renderBattle();
   }
+  function playbackLayer():HTMLElement {
+    const overlay=document.createElement('div');
+    overlay.className='battle-playback-layer';
+    $('battlePlayback').append(overlay);
+    $('battleArena').classList.add('playing-turn');
+    return overlay;
+  }
+  function lockHand():void {
+    for(const button of Array.from(document.querySelectorAll<HTMLButtonElement>('#hand button, #heroes [data-slot]'))){
+      button.disabled=true;
+      button.draggable=false;
+    }
+  }
+  const playbackElements=(battle:any,overlay:HTMLElement,displayedHero:string)=>({
+    arena:$('battleArena'),overlay,
+    cardType:(type:CardType)=>T[type]||type,
+    keywordName:(id:string,source?:string)=>PLAYER_KEYWORDS[id]?.name??(id==='TAUNT'?battle.keywordLabel(id,source):K[id]??id),
+    render:(frame:BattlePlaybackFrame)=>renderPlaybackFrame(frame,displayedHero),
+    sound:sound.play
+  });
+  // Go: the battle resolves every reservation at once, then the recorded actions are shown in order.
+  async function releaseTime():Promise<void> {
+    const M=(window as any).Montre,battle=game,owner=battle&&M.frozen(battle);
+    if(screen!=='battle'||!owner||playback||timeStop.locked)return;
+    if(reducedMotion()){M.go(battle);renderBattle();return;}
+    const controller=new AbortController();
+    playback=controller;
+    const list=[...M.queue(owner)],preview=M.preview(owner);
+    const {frames}=battle.capturePlayback(()=>M.go(battle));
+    const current=()=>playback===controller&&game===battle&&screen==='battle';
+    try{
+      if(!await timeStop.release(owner.id,list,preview)||!current())return;
+      renderHand(owner,false);
+      lockHand();
+      const overlay=playbackLayer();
+      await playBattleFrames(frames,{...playbackElements(battle,overlay,owner.id),begin:timeStop.begin,finish:timeStop.finish},controller.signal);
+      overlay.remove();
+    }catch(error){console.error('시간 정지 해제 연출 실패',error);}
+    if(!current())return;
+    stopPlayback();
+    timeStop.resume(()=>{timeStop.reset();renderBattle();});
+  }
   function executeWithPlayback():void {
     if(screen!=='battle'||!game||playback||game.status!=='PLANNING'||game.pendingDiscards.length)return;
-    if(document.documentElement.classList.contains('reduced-motion')||window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+    if((window as any).Montre.frozen(game))return;
+    if(reducedMotion()){
       game.resolveTurn();
       advanceAfterReview();
       return;
@@ -1252,28 +1310,16 @@ import { bundledIdleSprites } from './idle-sprites';
     const displayedHero=selectedHero().id;
     const controller=new AbortController();
     playback=controller;
-    const overlay=document.createElement('div');
-    overlay.className='battle-playback-layer';
-    $('battlePlayback').append(overlay);
-    $('battleArena').classList.add('playing-turn');
+    const overlay=playbackLayer();
     $('battleStage').textContent='전투 진행 중';
     $('stageHelp').textContent='행동 및 턴 종료 효과 재생 중';
     for(const id of ['execute','clearSlot','autoAssign','chooseTrainingCard'])$(id).disabled=true;
     $('targetBody').classList.add('hidden');
-    for(const button of Array.from(document.querySelectorAll<HTMLButtonElement>('#hand button, #heroes [data-slot]'))){
-      button.disabled=true;
-      button.draggable=false;
-    }
+    lockHand();
     for(const intent of Array.from($('intents').querySelectorAll<HTMLElement>('[data-intent]')))intent.tabIndex=-1;
     hideSlotInfo('ally');hideSlotInfo('enemy');
     const {frames}=battle.capturePlayback(()=>battle.resolveTurn());
-    void playBattleFrames(frames,{
-      arena:$('battleArena'),overlay,
-      cardType:type=>T[type]||type,
-      keywordName:(id,source)=>PLAYER_KEYWORDS[id]?.name??(id==='TAUNT'?battle.keywordLabel(id,source):K[id]??id),
-      render:frame=>renderPlaybackFrame(frame,displayedHero),
-      sound:sound.play
-    },controller.signal).catch(error=>console.error('전투 연출 재생 실패',error)).finally(()=>{
+    void playBattleFrames(frames,playbackElements(battle,overlay,displayedHero),controller.signal).catch(error=>console.error('전투 연출 재생 실패',error)).finally(()=>{
       overlay.remove();
       if(playback!==controller||game!==battle||screen!=='battle')return;
       stopPlayback();
@@ -1293,6 +1339,27 @@ import { bundledIdleSprites } from './idle-sprites';
     e.preventDefault()
     hand.scrollLeft+=e.deltaY*step
   },{passive:false})
+  function renderHand(hero:any,planning:boolean):void {
+    document.getElementById("hand").style.setProperty('--horse-art', 'url('+new URL(imageFor('ROSINANTE'),document.baseURI).href+')')
+    const advice=planning&&game.kw(hero,'ROSINANTE')?hero.advice:null
+    if(advice)document.querySelector('[data-intent="'+advice.intent+'"]')?.classList.add('advised')
+    renderStudio(hero)
+    const hand=$('hand')
+    const handLeft=hand.dataset.owner===hero.id?hand.scrollLeft:0
+    hand.dataset.owner=hero.id
+    $('hand').innerHTML=hero.hand.length?hero.hand.map((original:CardDefinition,index:number)=>{
+      const c:CardDefinition=game.effectiveCard(hero,original);
+      const used=hero.slots.some((s:any)=>s.cardUid===c.uid);
+      const special=c.type==='SPECIAL', cost=game.manaCost(hero,c);
+      const power=special?null:game.finalPower(hero,c);
+      const ammoError=game.useError(hero,c)||game.ammoAssignmentError(hero,c);
+      const recommended=advice&&c.uid===advice.uid
+      const hint=ammoError||(recommended?'현명한 조언 · '+advice.target+' · 예상 피해 '+advice.damage:forecast(c))||(c.cast?liveCardDescription(c,false):'');
+      const offset=hero.hand.length>1 ? index*2/(hero.hand.length-1)-1 : 0;
+      return `<button class="hand-card ${recommended?'advised':''} ${used?'assigned':''} card-type-${c.type.toLowerCase()}" data-card="${esc(c.uid)}" ${hint?`title="${esc(hint)}"`:''} style="--fan-angle:${(offset*4).toFixed(2)}deg;--fan-drop:${(offset*offset*10).toFixed(2)}px" ${!planning||hero.hp<=0||ammoError?'disabled':''} aria-label="${esc(c.name)}, ${special?'':`위력 ${power}, `}마력 ${cost}${ammoError?`, ${esc(ammoError)}`:''}"><div class="card-title">${esc(c.name)}</div>${special ? specialMana(cost) : `<div class="card-power" title="최종 카드 위력">${power}</div><div class="card-mana" title="소모 마력">${cost}</div>`}<div class="card-type-label">${glyph[c.type]} ${cardTypeLabel(c,game.cardHitCount(hero,c))}</div><div class="card-effect-text">${effectDescription(c.id==='union-growing'||c.id==='union-tiny'?`기본 피해 ${c.power}\n${liveCardDescription(c,false)}`:liveCardDescription(c,false),undefined,false,c)}${flavorMarkup(c.flavor)}</div><div class="card-assignment">${ammoError?esc(ammoError):c.generated&&city.key(c)==='rain'?'생성 카드 · 사용 후 소멸':used?'장착됨 · 다른 슬롯으로 이동 가능':c.type==='SPECIAL'?'클릭하면 즉시 사용':'클릭하여 장착'}</div></button>`;
+    }).join(''):'<p class="muted">현재 손패가 없습니다.</p>';
+    hand.scrollLeft=handLeft;
+  }
   function renderBattle(){
     if($('battleArena').classList.contains('showtime'))cancelShow()
     if(!game)return;
@@ -1357,25 +1424,7 @@ import { bundledIdleSprites } from './idle-sprites';
     }).join('');
     const hero=selectedHero();
     renderBattleMana(hero);
-    document.getElementById("hand").style.setProperty('--horse-art', 'url('+new URL(imageFor('ROSINANTE'),document.baseURI).href+')')
-    const advice=planning&&game.kw(hero,'ROSINANTE')?hero.advice:null
-    if(advice)document.querySelector('[data-intent="'+advice.intent+'"]')?.classList.add('advised')
-    renderStudio(hero)
-    const hand=$('hand')
-    const handLeft=hand.dataset.owner===hero.id?hand.scrollLeft:0
-    hand.dataset.owner=hero.id
-    $('hand').innerHTML=hero.hand.length?hero.hand.map((original:CardDefinition,index:number)=>{
-      const c:CardDefinition=game.effectiveCard(hero,original);
-      const used=hero.slots.some((s:any)=>s.cardUid===c.uid);
-      const special=c.type==='SPECIAL', cost=game.manaCost(hero,c);
-      const power=special?null:game.finalPower(hero,c);
-      const ammoError=game.useError(hero,c)||game.ammoAssignmentError(hero,c);
-      const recommended=advice&&c.uid===advice.uid
-      const hint=ammoError||(recommended?'현명한 조언 · '+advice.target+' · 예상 피해 '+advice.damage:forecast(c))||(c.cast?liveCardDescription(c,false):'');
-      const offset=hero.hand.length>1 ? index*2/(hero.hand.length-1)-1 : 0;
-      return `<button class="hand-card ${recommended?'advised':''} ${used?'assigned':''} card-type-${c.type.toLowerCase()}" data-card="${esc(c.uid)}" ${hint?`title="${esc(hint)}"`:''} style="--fan-angle:${(offset*4).toFixed(2)}deg;--fan-drop:${(offset*offset*10).toFixed(2)}px" ${!planning||hero.hp<=0||ammoError?'disabled':''} aria-label="${esc(c.name)}, ${special?'':`위력 ${power}, `}마력 ${cost}${ammoError?`, ${esc(ammoError)}`:''}"><div class="card-title">${esc(c.name)}</div>${special ? specialMana(cost) : `<div class="card-power" title="최종 카드 위력">${power}</div><div class="card-mana" title="소모 마력">${cost}</div>`}<div class="card-type-label">${glyph[c.type]} ${cardTypeLabel(c,game.cardHitCount(hero,c))}</div><div class="card-effect-text">${effectDescription(c.id==='union-growing'||c.id==='union-tiny'?`기본 피해 ${c.power}\n${liveCardDescription(c,false)}`:liveCardDescription(c,false),undefined,false,c)}${flavorMarkup(c.flavor)}</div><div class="card-assignment">${ammoError?esc(ammoError):c.generated&&city.key(c)==='rain'?'생성 카드 · 사용 후 소멸':used?'장착됨 · 다른 슬롯으로 이동 가능':c.type==='SPECIAL'?'클릭하면 즉시 사용':'클릭하여 장착'}</div></button>`;
-    }).join(''):'<p class="muted">현재 손패가 없습니다.</p>';
-    hand.scrollLeft=handLeft;
+    renderHand(hero,planning);
     $('battleStage').textContent=planning?'행동 지정 단계':game.status==='REVIEW'?'턴 전투 결과':game.status==='WON'?'레이드 성공!':'레이드 실패';
     if(trainingHeroId){
       const stage=planning?'행동 지정 단계':game.status==='REVIEW'?'턴 결과':'훈련 종료';
@@ -1390,6 +1439,7 @@ import { bundledIdleSprites } from './idle-sprites';
     if(game.boss.curtain){$('battleStage').textContent='커튼콜 · 패배';$('stageHelp').textContent='커튼콜 · '+reha.C.curtain.flavor;}
     if(game.boss.show?.length)void stageShow(game,game.boss.show.splice(0));
     renderDiscardChoice();
+    timeStop.sync();
     for(const side of ['ally','enemy'] as const)hideSlotInfo(side);
     const focused=document.activeElement as HTMLElement;
     if(focused?.matches?.('[data-slot],[data-intent]'))showSlotInfo(focused);
@@ -1446,7 +1496,7 @@ import { bundledIdleSprites } from './idle-sprites';
       if(unit)showUnitDetail(snapshot?{...unit,...snapshot}:unit,sprite);
       return;
     }
-    if(playback||game.status!=='PLANNING')return;
+    if(playback||timeStop.locked||game.status!=='PLANNING')return;
     const slotEl=target.closest<HTMLElement>('[data-slot]');
     if(slotEl?.hasAttribute('data-auto'))return;
     if(slotEl){selectedSlotId=slotEl.dataset.slot!;renderBattle();return;}
@@ -1475,10 +1525,13 @@ import { bundledIdleSprites } from './idle-sprites';
     if(intentEl){connectToIntent(selectedSlotId,intentEl.dataset.intent!);return;}
   });
   function useSpecial(ownerId:string,cardUid:string,targetId:string){
+    if(playback||timeStop.locked)return;
     const result=game.playSpecial(ownerId,cardUid,targetId);
-    if(!result.ok)toast(result.reason);else toast('특수 카드가 즉시 발동했습니다.');
+    if(!result.ok)toast(result.reason);else if(!(window as any).Montre.frozen(game))toast('특수 카드가 즉시 발동했습니다.');
     pendingSpecial=null;
     $('specialTargetPanel').classList.add('hidden');
+    // Redrawing would restart the animations that time stop is about to hold.
+    if((window as any).Montre.frozen(game)){hideBothSlotInfos();renderHand(game.getUnit(ownerId),false);void timeStop.enter(ownerId);return;}
     renderBattle();
   }
   function showSpecialTargets(ownerId:string,cardUid:string){
@@ -1573,12 +1626,13 @@ import { bundledIdleSprites } from './idle-sprites';
   document.addEventListener('dragend',()=>{dragSlotId=null;document.querySelectorAll('.drag-over,.dragging').forEach(el=>el.classList.remove('drag-over','dragging'));});
   window.addEventListener('resize',()=>{
     scheduleBattleConnections();
+    timeStop.marks();
     for(const panel of [$('allySkillInfo'),$('enemySkillInfo')]){
       if(panel.classList.contains('visible'))scrollSkillEffects(panel);
     }
   });
   window.addEventListener('scroll',scheduleBattleConnections,{passive:true});
-  if(typeof ResizeObserver!=='undefined'){new ResizeObserver(scheduleBattleConnections).observe($('battleArena'));}
+  if(typeof ResizeObserver!=='undefined'){new ResizeObserver(()=>{scheduleBattleConnections();timeStop.marks();}).observe($('battleArena'));}
   $('openCollection').addEventListener('click',()=>showScreen('collection'));
   $('openFormation').addEventListener('click',()=>showScreen('raid'));
   $('formationToRaid').addEventListener('click',()=>showScreen('raid'));

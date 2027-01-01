@@ -16,10 +16,10 @@ const fixedFree=(e)=>({...e,fixedParty:undefined});
 let count=0;
 function test(name,fn){try{fn();count++;}catch(error){console.error(name);throw error;}}
 
-test('82종 등록과 수치 구조 17/16/49',()=>{
+test('84종 등록과 수치 구조 17/16/51',()=>{
   const common=[...COUNTED_KEYWORDS,...SINGLE_KEYWORDS];
   const unique=[...new Set([...Object.keys(PLAYER_KEYWORDS),...Object.keys(abaddon.resources),...Object.keys(eden.resources)])].filter(id=>!common.includes(id));
-  assert.deepEqual([COUNTED_KEYWORDS.length,SINGLE_KEYWORDS.length,new Set(common).size,unique.length],[17,16,33,49]);
+  assert.deepEqual([COUNTED_KEYWORDS.length,SINGLE_KEYWORDS.length,new Set(common).size,unique.length],[17,16,33,51]);
   assert.ok(common.every(id=>K[id]));
   assert.ok(SINGLE_KEYWORDS.includes('MARK')&&SINGLE_KEYWORDS.includes('INCAPACITATED'));
   assert.ok(COUNTED_KEYWORDS.includes('BREATH'));

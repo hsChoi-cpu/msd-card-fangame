@@ -7,6 +7,9 @@ interface PlaybackElements {
   keywordName: (id:string,sourceId?:string)=>string;
   render: (frame:BattlePlaybackFrame)=>void;
   sound?: (name:SoundName)=>void;
+  /** Called around each action, outside its own effects. */
+  begin?: (event:any)=>Promise<void>|void;
+  finish?: (event:any)=>void;
 }
 
 function pause(ms:number,signal:AbortSignal):Promise<void> {
@@ -38,6 +41,8 @@ export async function playBattleFrames(frames:BattlePlaybackFrame[],ui:PlaybackE
   let focus:{ids:string[];scale:number}|undefined;
   const cards=new Map<string,{id:number;node:HTMLElement;stats:HTMLElement}>();
   let last:BattlePlaybackFrame|undefined;
+  // Attacks released from stopped time strike from where they were set, so nobody steps forward.
+  let ranged=false;
   function put(node:HTMLElement,unitId:string,vertical:number) {
     if(place(node,unitId,vertical))ui.overlay.append(node);
   }
@@ -113,7 +118,7 @@ export async function playBattleFrames(frames:BattlePlaybackFrame[],ui:PlaybackE
   }
   function approach(from:string,to:string,fraction:number,distance?:number) {
     const sprite=sprites.get(from),other=sprites.get(to);
-    if(!sprite||!other||sprite===other)return;
+    if(ranged||!sprite||!other||sprite===other)return;
     const a=sprite.getBoundingClientRect(),b=other.getBoundingClientRect();
     const scale=focus?.scale??1;
     const dx=((b.left+b.width/2)-(a.left+a.width/2))/scale;
@@ -290,7 +295,7 @@ export async function playBattleFrames(frames:BattlePlaybackFrame[],ui:PlaybackE
     if(event.type==='HIT_NEGATED')ui.sound?.('guard');
     if(event.type==='ATTACK_EVADED')hitEffect(event.targetId,'evade','회피');
     if(event.type==='EVADE_FAIL')float(event.ownerId,'회피 실패','status',-3);
-    if(event.type==='HIT_NEGATED')hitEffect(event.targetId,'negated',event.source==='XENIA_LUCK'?'천운':'가호');
+    if(event.type==='HIT_NEGATED')hitEffect(event.targetId,'negated',event.source==='XENIA_LUCK'?'천운':event.source==='MONTRE'?'^딸깍회피^':'가호');
     if(event.type==='BURN_TRIGGERED')float(event.targetId,'화상 '+event.power,'damage',-3);
     if(event.type==='CANVAS_COMPLETE')await pause(450,signal);
     else if(changes.length||visibleHit)await pause(260,signal);
@@ -353,13 +358,18 @@ export async function playBattleFrames(frames:BattlePlaybackFrame[],ui:PlaybackE
     if(action.some(frame=>['CARD_READY','CLASH'].includes(frame.event.type)))await pause(230,signal);
   }
   try {
-    let action:BattlePlaybackFrame[]|undefined;
+    let action:BattlePlaybackFrame[]|undefined,opening:any;
     for(const frame of frames){
       if(signal.aborted)break;
-      if(frame.event.type==='ACTION_START'){action=[];continue;}
+      if(frame.event.type==='ACTION_START'){
+        opening=frame.event;ranged=!!opening.reservation;action=[];
+        await ui.begin?.(opening);
+        continue;
+      }
       if(frame.event.type==='ACTION_END'&&action){
         await playAction([...action,frame]);
-        action=undefined;
+        action=undefined;ranged=false;
+        if(!signal.aborted)ui.finish?.(opening);
       }else if(action)action.push(frame);
       else await applyFrame(frame);
     }
